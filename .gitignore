@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Notebooks checkpoints
+.ipynb_checkpoints/
+
+# Data pesada
+#ata/raw/*
+# data/processed/*
+
+
+# Modelos
+#models/*
+#!models/.gitkeep
+
+# Entornos
+.env
+.venv/
+venv/
