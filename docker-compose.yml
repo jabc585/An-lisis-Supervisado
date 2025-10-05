@@ -1,0 +1,54 @@
+x-common: &common
+  build:
+    context: .
+    dockerfile: dockerfile
+  image: clasificacion-py311:latest
+  env_file:
+    - .env
+  volumenes:
+    - ./:/app
+    - ./models:/app/models
+    - ./data:/app/data
+  working_dir: /app
+  restart: unless-stopped
+
+services:
+  # Servicio de API (FastAPI)
+  api:
+    <<: *common
+    profiles: ["api"]
+    command: >
+      uvicorn src.api.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "$(API_PORT:-8000}:8000)"
+    healthcheck:
+      test: ["CMD_SHELL", "wget -q0- http://localhost:8000/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      
+# Servicio de UI (Streamlit)
+ui:
+  <<: *common
+  profiles: ["ui"]
+  command: > 
+    streamlit run src/ui/app.py --server.port=85010 --server.address=0.0.0.0
+  ports:
+    -"${UI_PORT:-8501}:8501"
+
+# Servicio de EDA
+eda:
+  <<: *common
+  profiles: ["eda"]
+  command: >
+    jupyter lab --ip=0.0.0.0 --port=8888 --NotebookApp.token --NotebookApp.password=
+  portS:
+    - "${EDA_PORT:8888}:8888"
+
+  # Servicio de entrenamiento 
+  train:
+    <<: *common
+    profiles: ["train"]
+    # Ejecuta y termina (se usa como one-off: compose run --rm train)
+    command: python -m src.ml.train
+    # No expone puertos
