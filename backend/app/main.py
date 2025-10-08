@@ -65,12 +65,8 @@ async def root():
         "version": settings.VERSION,
         "endpoints": {
             "docs": "/docs",
-            "passengers": "/passengers",
-            "stats": "/stats",
             "predict": "/predict",
             "features": "/features",
-            "model_info": "/model/info",
-            "model_switch": "/model/switch",
             "health": "/health",
         }
     }
