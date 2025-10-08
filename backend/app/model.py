@@ -9,7 +9,6 @@ from .config import settings
 from .utils import load_model
 from .preprocessing import preprocessor
 
-
 class SatisfactionModel:
     def __init__(self):
         self.loaded_models: dict[str, Any] = {}
@@ -17,13 +16,9 @@ class SatisfactionModel:
 
     def load_model(self, model_name: str = "logistic_regression_base") -> bool:
         """Cargar un modelo.
-        Soporta modelos básicos (.plk) definidos en settings.MODEL_BASIC_PATHS y legacy (pipeline_*).
+        Soporta modelos básicos (.plk) definidos en settings.MODEL_BASIC_PATHS.
         """
-        model_paths = {
-            **getattr(settings, "MODEL_BASIC_PATHS", {}),
-            "logistic": getattr(settings, "MODEL_LOGISTIC_PATH", None),
-            "random_forest": getattr(settings, "MODEL_RF_PATH", None),
-        }
+        model_paths = dict(getattr(settings, "MODEL_BASIC_PATHS", {}))
 
         if model_name not in model_paths or model_paths[model_name] is None:
             raise ValueError(f"Modelo {model_name} no disponible. Opciones: {list(k for k,v in model_paths.items() if v)}")
@@ -73,11 +68,8 @@ class SatisfactionModel:
         return results
 
     def get_model_info(self) -> Dict[str, Any]:
-        available = [k for k, v in {
-            **getattr(settings, "MODEL_BASIC_PATHS", {}),
-            "logistic": getattr(settings, "MODEL_LOGISTIC_PATH", None),
-            "random_forest": getattr(settings, "MODEL_RF_PATH", None),
-        }.items() if v]
+        # Solo exponer los modelos configurados en MODEL_BASIC_PATHS
+        available = [k for k, v in getattr(settings, "MODEL_BASIC_PATHS", {}).items() if v]
         active = self.loaded_models.get(self.current_model)
         features = list(getattr(active, "feature_names_in_", [])) if active is not None else []
         return {
