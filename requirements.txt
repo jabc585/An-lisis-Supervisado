@@ -54,3 +54,5 @@ tzdata==2025.2                 # Base de datos de zonas horarias IANA para Pytho
 uvicorn==0.24.0                # Servidor ASGI rápido para aplicaciones como FastAPI
 wcwidth==0.2.13                # Calcula el ancho de caracteres Unicode (útil en terminales)
 xgboost==2.0.3                 # Algoritmo de boosting para machine learning muy eficiente
+
+
