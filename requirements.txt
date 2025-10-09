@@ -1,13 +1,9 @@
-asttokens==3.0.0               # Ayuda a rastrear tokens de Python para análisis de código
-comm==0.2.3                    # Comunicación entre clientes y servidores (usado por Jupyter)
-contourpy==1.3.3               # Backend para trazado de contornos en matplotlib
-cycler==0.12.1                 # Permite ciclos de propiedades (como colores) en matplotlib
-debugpy==1.8.17                # Depurador usado por VSCode y otros entornos
-decorator==5.2.1               # Simplifica la creación de decoradores en Python
-executing==2.2.1               # Ejecuta código dentro del análisis estático (usado por stack-data)
-fastapi==0.104.1               # Framework web moderno para APIs en Python, rápido y asíncrono
-fonttools==4.60.0              # Manipulación de fuentes tipográficas (usado por matplotlib)
-GitPython==3.1.41              # Interfaz de Git en Python para manejar repositorios
+streamlit
+pandas
+numpy
+scikit-learn
+matplotlib
+seaborn
 gitdb==4.0.12                  # Base de datos usada por GitPython
 ipykernel==6.30.1              # Kernel de IPython para Jupyter
 ipython==9.5.0                 # Shell interactivo avanzado para Python
