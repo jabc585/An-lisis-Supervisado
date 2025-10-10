@@ -1,134 +1,122 @@
 import streamlit as st
 import pandas as pd
 import sqlite3
-import os
 from pathlib import Path
-from dotenv import load_dotenv
+import sys
+import logging
+from typing import Optional
 
-# Cargar variables de entorno
-load_dotenv()
+# Asegurar que 'frontend/modules' esté importable
+sys.path.append(str(Path(__file__).resolve().parent))
 
-# Configuración de la página
+from modules.utils import validate_data as _validate_data
+from modules.dashboard import show_dashboard as _show_dashboard
+from modules.models import show_models as _show_models
+
+# Configuración única de página
 st.set_page_config(
     page_title="Airline Passenger Satisfaction",
     page_icon="✈️",
     layout="wide"
 )
 
-# Título principal
-st.title("✈️ Airline Passenger Satisfaction Analysis")
+# Logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
-# Función para obtener la ruta de la base de datos
-def get_db_path():
-    # Primero intentar desde variable de entorno
-    db_path = os.getenv('DB_PATH')
-    if db_path:
-        return Path(db_path)
-    
-    # Si no hay variable de entorno, usar ruta relativa
-    return Path(__file__).parents[1] / "data" / "processed" / "airline_passenger_satisfaction.db"
-
-# Función para cargar los datos
-@st.cache_data
-def load_data():
+@st.cache_data(show_spinner=False, ttl=3600)
+def load_data() -> Optional[pd.DataFrame]:
+    """
+    Carga de datos robusta manteniendo la lógica en app.
+    Busca la base en rutas comunes para funcionar en local y Docker.
+    """
     try:
-        # Obtener ruta de la base de datos
-        db_path = get_db_path()
-        st.write(f"📁 Ruta de la base de datos: {db_path}")
-        st.write(f"✓ La base de datos existe: {db_path.exists()}")
-        
-        if not db_path.exists():
-            st.error("❌ No se encuentra el archivo de la base de datos.")
-            st.write("📂 Contenido del directorio processed:")
-            try:
-                processed_dir = Path(__file__).parents[1] / "data" / "processed"
-                if processed_dir.exists():
-                    files = list(processed_dir.glob("*"))
-                    st.write([str(f.name) for f in files])
-                else:
-                    st.error("❌ El directorio processed no existe")
-            except Exception as dir_error:
-                st.error(f"❌ Error al listar directorio: {str(dir_error)}")
+        possible_paths = [
+            Path("data/processed/airline_passenger_satisfaction.db"),
+            Path(__file__).parents[1] / "data" / "processed" / "airline_passenger_satisfaction.db",
+            Path(__file__).parents[2] / "data" / "processed" / "airline_passenger_satisfaction.db",
+            Path.cwd() / "data" / "processed" / "airline_passenger_satisfaction.db",
+        ]
+
+        db_path = next((p for p in possible_paths if p.exists()), None)
+        if db_path is None:
+            st.error("❌ Base de datos no encontrada en las ubicaciones esperadas")
+            st.info("Se intentaron las siguientes rutas:")
+            for p in possible_paths:
+                st.write(f"- {p} (Existe: {p.exists()})")
             return None
-        
-        # Conexión a la base de datos
-        st.write("🔄 Conectando a la base de datos...")
-        conn = sqlite3.connect(db_path)
-        
-        # Verificar las tablas disponibles
-        cursor = conn.cursor()
-        cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
-        tables = cursor.fetchall()
-        st.write("📊 Tablas disponibles:", [table[0] for table in tables])
-        
-        # Cargar los datos
-        query = "SELECT * FROM airline_passenger_satisfaction"
-        df = pd.read_sql_query(query, conn)
-        conn.close()
-        
-        st.write(f"✅ Datos cargados exitosamente: {df.shape[0]} filas, {df.shape[1]} columnas")
+
+        conn = sqlite3.connect(str(db_path))
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='airline_passenger_satisfaction'")
+            if not cursor.fetchone():
+                st.error("❌ La tabla 'airline_passenger_satisfaction' no existe en la base de datos")
+                return None
+
+            df = pd.read_sql_query("SELECT * FROM airline_passenger_satisfaction", conn)
+        finally:
+            conn.close()
+
+        if df.empty:
+            st.warning("⚠️ La tabla no contiene datos")
+            return None
+
+        logger.info(f"Datos cargados: {len(df)} registros")
         return df
-        
-    except sqlite3.Error as sql_error:
-        st.error(f"❌ Error de SQLite: {str(sql_error)}")
+
+    except sqlite3.Error as e:
+        st.error(f"❌ Error de base de datos: {str(e)}")
+        logger.error(f"Database error: {str(e)}")
         return None
     except Exception as e:
-        st.error(f"❌ Error inesperado: {str(e)}")
+        st.error(f"❌ Error inesperado al cargar datos: {str(e)}")
+        logger.error(f"Unexpected error loading data: {str(e)}")
         return None
 
-# Cargar los datos
-df = load_data()
 
-if df is not None:
-    # Sidebar con filtros
-    st.sidebar.header("Filtros")
-    
-    # Filtro por tipo de viaje
-    travel_types = ['All'] + list(df['Type_of_Travel'].unique())
-    selected_travel = st.sidebar.selectbox('Tipo de Viaje:', travel_types)
-    
-    # Filtro por clase
-    classes = ['All'] + list(df['Class'].unique())
-    selected_class = st.sidebar.selectbox('Clase:', classes)
-    
-    # Aplicar filtros
-    if selected_travel != 'All':
-        df = df[df['Type_of_Travel'] == selected_travel]
-    if selected_class != 'All':
-        df = df[df['Class'] == selected_class]
-    
-    # Mostrar métricas principales
-    col1, col2, col3 = st.columns(3)
-    
-    with col1:
-        satisfaction_ratio = (df['Satisfaction'].value_counts(normalize=True) * 100).round(2)
-        st.metric("Satisfacción General", f"{satisfaction_ratio['satisfied']}%")
-    
-    with col2:
-        avg_delay = df['Departure_Delay'].mean().round(2)
-        st.metric("Retraso Promedio", f"{avg_delay} min")
-    
-    with col3:
-        avg_rating = df['Overall_Rating'].mean().round(2)
-        st.metric("Calificación Promedio", f"{avg_rating}/5")
-    
-    # Gráficos
-    st.header("Análisis Detallado")
-    
-    col1, col2 = st.columns(2)
-    
-    with col1:
-        st.subheader("Satisfacción por Tipo de Viaje")
-        travel_satisfaction = pd.crosstab(df['Type_of_Travel'], df['Satisfaction'], normalize='index') * 100
-        st.bar_chart(travel_satisfaction['satisfied'])
-    
-    with col2:
-        st.subheader("Satisfacción por Clase")
-        class_satisfaction = pd.crosstab(df['Class'], df['Satisfaction'], normalize='index') * 100
-        st.bar_chart(class_satisfaction['satisfied'])
-    
-    # Tabla de datos
-    st.header("Datos Detallados")
-    st.dataframe(df)
-else:
-    st.warning("⚠️ No se pudieron cargar los datos. Por favor, verifica la conexión a la base de datos.")
+def validate_data(df: Optional[pd.DataFrame]) -> bool:
+    """Valida datos usando la función del módulo utils"""
+    return _validate_data(df)
+
+
+def show_dashboard(df: pd.DataFrame):
+    """Llama al dashboard del módulo correspondiente"""
+    _show_dashboard(df)
+
+
+def show_models():
+    """Llama al módulo de modelos"""
+    _show_models()
+
+
+def main():
+    """Aplicación principal que controla la navegación y módulos"""
+    # Título principal
+    #st.title("✈️ Airline Passenger Satisfaction Analysis")
+
+    # Sidebar para navegación
+    st.sidebar.image("https://cdn-icons-png.flaticon.com/512/829/829445.png", width=80)
+    st.sidebar.title("Navegación")
+    app_mode = st.sidebar.selectbox(
+        "Selecciona una sección",
+        ["Dashboard Principal", "Modelos Base de ML"]
+    )
+
+    # Cargar datos una sola vez de forma segura
+    df = load_data()
+
+    # Validar datos antes de proceder
+    if not validate_data(df):
+        st.error("❌ No se pudieron cargar los datos necesarios. Verifica la base de datos.")
+        return
+
+    # Navegación entre módulos
+    if app_mode == "Dashboard Principal":
+        show_dashboard(df)
+    elif app_mode == "Modelos Base de ML":
+        show_models()
+
+
+if __name__ == "__main__":
+    main()

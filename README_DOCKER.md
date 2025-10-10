@@ -1,58 +1,340 @@
-## Requisitos
-- Docker y Docker Compose
-- Un `requirements.txt` en la raíz (el equipo mantiene las dependencias)
-
-## Perfiles disponibles
-- `api`: levanta la API (Uvicorn / FastAPI) en `${API_PORT:-8000}`
-- `ui`: levanta la UI (Streamlit) en `${UI_PORT:-8501}`
-- `eda`: levanta JupyterLab en `${EDA_PORT:-8888}`
-- `train`: ejecuta el script de entrenamiento (`python -m src.ml.train`) y termina
-
-> Contractos:
-> - La API debe estar en `src/api/main.py` con una instancia `app`.
-> - La UI debe estar en `src/ui/app.py`.
-> - El entrenamiento debe ser invocable como módulo `src.ml.train` y guardar el modelo en `${MODEL_PATH}` (por defecto `models/model.joblib`).
-
-## Comandos útiles
-
-### Construir imágenes
-```bash
-docker compose build
+1→# 🐳 Docker - Airline Passenger Satisfaction
+    2→
+    3→Guía completa para ejecutar el proyecto usando Docker y Docker Compose.
+    4→
+    5→## 📋 Requisitos Previos
+    6→
+    7→- Docker Engine 20.10+
+    8→- Docker Compose 2.0+
+    9→- Al menos 4GB de RAM disponible
+   10→- 10GB de espacio en disco
+   11→
+   12→## 🚀 Inicio Rápido
+   13→
+   14→### 1. Pipeline Completo (Recomendado)
+   15→
+   16→Ejecuta ETL + Backend API + Frontend UI todo en un solo comando:
+   17→
+   18→```bash
+   19→# Construir y ejecutar
+    20→docker-compose --profile full up --build
+   21→
+   22→# O en modo detached (background)
+    23→docker-compose --profile full up -d --build
+   24→```
+   25→
+   26→Accede a:
+   27→- 🎨 **Frontend (Streamlit)**: http://localhost:8501
+   28→- 🚀 **Backend API**: http://localhost:8000
+   29→- 📚 **API Docs**: http://localhost:8000/docs
+   30→
+   31→### 2. Detener Servicios
+   32→
+   33→```bash
+   34→# Detener contenedores
+   35→docker-compose down
+   36→
+   37→# Detener y eliminar volúmenes
+   38→docker-compose down -v
+   39→```
+    40→
+    41→### 3. (Opcional) Usar el helper script
+    42→
+    43→Si prefieres, puedes usar `docker-helper.sh` para simplificar comandos:
+    44→
+    45→```bash
+    46→# Pipeline completo (equivalente a --profile full up --build)
+    47→./docker-helper.sh full
+    48→
+    49→# Otros atajos
+    50→./docker-helper.sh etl
+    51→./docker-helper.sh api
+    52→./docker-helper.sh ui
+    53→./docker-helper.sh eda
+    54→./docker-helper.sh train
+    55→```
+    41→## 🎯 Perfiles de Ejecución
+    42→
+    43→Docker Compose incluye varios perfiles para ejecutar servicios específicos:
+    44→
+    45→### Perfil: Pipeline Completo (profile: full)
+    46→
+    47→```bash
+    48→docker-compose --profile full up
+    49→```
+    50→
+    51→Ejecuta en orden:
+    52→1. ✅ ETL (procesa datos)
+    53→2. ✅ SQL Creator (crea base de datos)
+    54→3. ✅ Backend API (puerto 8000)
+    55→4. ✅ Frontend UI (puerto 8501)
 ```
 
-### API
+Ejecuta solo el procesamiento de datos (ETL notebook + SQL creator).
+
+### Perfil: Solo Backend API
+
 ```bash
-docker compose --profile api up
-# Comprobar salud:
-curl http://localhost:${API_PORT:-8000}/health
+docker-compose --profile api up api
 ```
 
-### UI
+Inicia solo el servidor FastAPI (requiere que ETL se haya ejecutado previamente).
+
+### Perfil: Solo Frontend UI
+
 ```bash
-docker compose --profile ui up
-# Abrir: http://localhost:${UI_PORT:-8501}
+docker-compose --profile ui up ui
 ```
 
-### EDA (JupyterLab)
+Inicia solo la interfaz Streamlit (requiere API y datos).
+
+### Perfil: Jupyter Lab (EDA)
+
 ```bash
-docker compose --profile eda up
-# Abrir: http://localhost:${EDA_PORT:-8888}
+docker-compose --profile eda up eda
 ```
 
-### Entrenamiento (one-off)
+Inicia Jupyter Lab para análisis exploratorio en http://localhost:8888
+
+### Perfil: Entrenamiento de Modelos
+
 ```bash
-docker compose run --rm --profile train train
-# El modelo se guarda en ./models (o en ${MODEL_PATH})
+docker-compose --profile train run --rm train
 ```
 
-## Variables de entorno (.env)
-Copia `.env.example` a `.env` y ajusta puertos/rutas si es necesario. No incluir secretos en el repositorio.
+Ejecuta los notebooks de entrenamiento de modelos.
 
-## Volúmenes
-- `./models` se monta en `/app/models` para compartir artefactos de ML entre servicios sin reconstruir imágenes.
-- `./data` se monta en `/app/data` para acceso a datasets locales en EDA/entrenamiento.
+## ⚙️ Configuración
 
-## Notas de implementación
-- La imagen base es `python:3.11-slim` para cumplir versión y minimizar tamaño.
-- `requirements.txt` es cacheado; actualízalo cuando cambien dependencias.
-- Cada servicio define su `command` en `docker-compose.yml`; el Dockerfile es común.
+### Variables de Entorno
+
+Crea un archivo `.env` en la raíz del proyecto:
+
+```env
+# API Configuration
+API_PORT=8000
+HOST=0.0.0.0
+PORT=8000
+
+# UI Configuration
+UI_PORT=8501
+
+# Database
+DB_PATH=/app/data/processed/airline_passenger_satisfaction.db
+
+# Jupyter
+EDA_PORT=8888
+
+# App Info
+APP_NAME=Airline Satisfaction API
+VERSION=1.0.0
+```
+
+### Puertos Personalizados
+
+```bash
+# Cambiar puertos en el comando
+API_PORT=9000 UI_PORT=9501 docker-compose up
+```
+
+## 🔧 Comandos Útiles
+
+### Ver Logs
+
+```bash
+# Todos los servicios
+docker-compose logs -f
+
+# Servicio específico
+docker-compose logs -f pipeline
+docker-compose logs -f api
+docker-compose logs -f ui
+```
+
+### Reconstruir Imagen
+
+```bash
+# Forzar rebuild sin caché
+docker-compose build --no-cache
+
+# Rebuild de servicio específico
+docker-compose build api
+```
+
+### Ejecutar Comandos Dentro del Contenedor
+
+```bash
+# Abrir shell interactivo
+docker-compose exec pipeline bash
+
+# Ejecutar comando específico
+docker-compose exec pipeline python -c "import pandas as pd; print(pd.__version__)"
+```
+
+### Limpiar Todo
+
+```bash
+# Eliminar contenedores, redes, volúmenes e imágenes
+docker-compose down -v --rmi all
+
+# Limpiar sistema Docker completo (¡cuidado!)
+docker system prune -a --volumes
+```
+
+## 📊 Flujo de Trabajo Típico
+
+### Desarrollo Completo
+
+```bash
+# 1. Primera vez: construir y ejecutar pipeline completo
+docker-compose up --build
+
+# 2. Verificar que todo funciona
+# - Frontend: http://localhost:8501
+# - API: http://localhost:8000/docs
+
+# 3. Para hacer cambios, detener y reconstruir
+docker-compose down
+docker-compose up --build
+```
+
+### Solo Análisis de Datos (EDA)
+
+```bash
+# 1. Ejecutar ETL
+docker-compose --profile etl run --rm etl
+
+# 2. Abrir Jupyter Lab
+docker-compose --profile eda up eda
+
+# 3. Acceder a http://localhost:8888
+```
+
+### Solo API (para testing)
+
+```bash
+# 1. Asegurar que los datos existen
+docker-compose --profile etl run --rm etl
+
+# 2. Iniciar solo API
+docker-compose --profile api up api
+
+# 3. Probar en http://localhost:8000/docs
+```
+
+### Entrenar Nuevos Modelos
+
+```bash
+# 1. Ejecutar notebooks de entrenamiento
+docker-compose --profile train run --rm train
+
+# 2. Los modelos se guardan en ./models/
+```
+
+## 🐛 Troubleshooting
+
+### Error: "Port already in use"
+
+```bash
+# Ver qué proceso usa el puerto
+lsof -i :8000
+lsof -i :8501
+
+# Cambiar puerto en docker-compose
+API_PORT=9000 docker-compose up
+```
+
+### Error: "Database not found"
+
+```bash
+# Ejecutar ETL manualmente
+docker-compose --profile etl run --rm etl
+
+# Verificar que se creó la base de datos
+ls -la data/processed/
+```
+
+### Error: "Module not found"
+
+```bash
+# Reconstruir imagen sin caché
+docker-compose build --no-cache
+
+# Verificar que requirements se instalaron
+docker-compose run --rm pipeline pip list
+```
+
+### Error: "Permission denied"
+
+```bash
+# En Linux/Mac, dar permisos a directorios
+chmod -R 755 data/ models/ notebooks/
+
+# O ejecutar con tu usuario
+docker-compose run --user $(id -u):$(id -g) pipeline
+```
+
+### Los cambios no se reflejan
+
+```bash
+# Asegúrate de que los volúmenes están montados correctamente
+docker-compose down -v
+docker-compose up --build
+```
+
+## 📦 Estructura de Volúmenes
+
+```
+./                    # Código fuente (montado)
+├── models/           # Modelos entrenados (persistente)
+├── data/             # Datos procesados (persistente)
+└── notebooks/        # Notebooks (montado)
+```
+
+Los volúmenes permiten:
+- ✅ Persistencia de datos entre reinicios
+- ✅ Editar código sin reconstruir
+- ✅ Acceder a archivos desde host y contenedor
+
+## 🔐 Seguridad
+
+Para producción, considera:
+
+1. **No usar token vacío en Jupyter**
+2. **Configurar CORS en FastAPI**
+3. **Usar secretos para variables sensibles**
+4. **Ejecutar como usuario no-root**
+5. **Limitar recursos del contenedor**
+
+Ejemplo con límites:
+
+```yaml
+services:
+  pipeline:
+    # ... resto de config
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+```
+
+## 📝 Notas Adicionales
+
+- El primer build puede tardar 5-10 minutos
+- Los logs se guardan en los contenedores
+- Los modelos entrenados persisten en `./models/`
+- La base de datos se crea en `./data/processed/`
+
+## 🆘 Soporte
+
+Si encuentras problemas:
+
+1. Revisa los logs: `docker-compose logs -f`
+2. Verifica el estado: `docker-compose ps`
+3. Prueba rebuild: `docker-compose build --no-cache`
+4. Consulta la documentación oficial de Docker
+
+---
+
+**¡Listo para despegar! ✈️**

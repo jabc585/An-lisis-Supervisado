@@ -1,54 +1,157 @@
+
 x-common: &common
   build:
     context: .
-    dockerfile: dockerfile
+    dockerfile: Dockerfile
   image: clasificacion-py311:latest
   env_file:
     - .env
-  volumenes:
+  volumes:
     - ./:/app
     - ./models:/app/models
     - ./data:/app/data
+    - ./notebooks:/app/notebooks
   working_dir: /app
   restart: unless-stopped
+  networks:
+    - app-network
 
 services:
-  # Servicio de API (FastAPI)
+  # ============================================
+  # SERVICIO PRINCIPAL: Pipeline Completo
+  # ============================================
+  pipeline:
+    <<: *common
+    container_name: airline-pipeline
+    profiles: ["full"]
+    command: python run_pipeline.py
+    ports:
+      - "${API_PORT:-8000}:8000"
+      - "${UI_PORT:-8501}:8501"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      - UI_PORT=8501
+      - DB_PATH=/app/data/processed/airline_passenger_satisfaction.db
+      - PYTHONUNBUFFERED=1
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8000/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ============================================
+  # SERVICIO: ETL (Procesamiento de Datos)
+  # ============================================
+  etl:
+    <<: *common
+    container_name: airline-etl
+    profiles: ["etl"]
+    command: >
+      bash -c "
+        echo '=== Iniciando ETL ===' &&
+        python -c 'from run_pipeline import run_etl_notebook, run_sql_creator; run_etl_notebook(); run_sql_creator()' &&
+        echo '=== ETL Completado ==='
+      "
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: "no"
+
+  # ============================================
+  # SERVICIO: API (FastAPI Backend)
+  # ============================================
   api:
     <<: *common
+    container_name: airline-api
     profiles: ["api"]
     command: >
-      uvicorn src.api.main:app --host 0.0.0.0 --port 8000
+      uvicorn backend.app.main:app 
+      --host 0.0.0.0 
+      --port 8000 
+      --reload
     ports:
-      - "$(API_PORT:-8000}:8000)"
+      - "${API_PORT:-8000}:8000"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      - DB_PATH=/app/data/processed/airline_passenger_satisfaction.db
     healthcheck:
-      test: ["CMD_SHELL", "wget -q0- http://localhost:8000/health || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8000/health || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 5
-      
-# Servicio de UI (Streamlit)
-ui:
-  <<: *common
-  profiles: ["ui"]
-  command: > 
-    streamlit run src/ui/app.py --server.port=85010 --server.address=0.0.0.0
-  ports:
-    -"${UI_PORT:-8501}:8501"
+      start_period: 30s
+    depends_on:
+      etl:
+        condition: service_completed_successfully
 
-# Servicio de EDA
-eda:
-  <<: *common
-  profiles: ["eda"]
-  command: >
-    jupyter lab --ip=0.0.0.0 --port=8888 --NotebookApp.token --NotebookApp.password=
-  portS:
-    - "${EDA_PORT:8888}:8888"
+  # ============================================
+  # SERVICIO: UI (Streamlit Frontend)
+  # ============================================
+  ui:
+    <<: *common
+    container_name: airline-ui
+    profiles: ["ui"]
+    command: > 
+      streamlit run frontend/app.py 
+      --server.port=8501 
+      --server.address=0.0.0.0
+      --server.headless=true
+    ports:
+      - "${UI_PORT:-8501}:8501"
+    environment:
+      - UI_PORT=8501
+    depends_on:
+      - api
 
-  # Servicio de entrenamiento 
+  # ============================================
+  # SERVICIO: EDA (Jupyter Lab)
+  # ============================================
+  eda:
+    <<: *common
+    container_name: airline-eda
+    profiles: ["eda"]
+    command: >
+      jupyter lab 
+      --ip=0.0.0.0 
+      --port=8888 
+      --no-browser
+      --allow-root
+      --NotebookApp.token='' 
+      --NotebookApp.password=''
+    ports:
+      - "${EDA_PORT:-8888}:8888"
+    environment:
+      - JUPYTER_ENABLE_LAB=yes
+
+  # ============================================
+  # SERVICIO: Entrenamiento de Modelos
+  # ============================================
   train:
     <<: *common
+    container_name: airline-train
     profiles: ["train"]
-    # Ejecuta y termina (se usa como one-off: compose run --rm train)
-    command: python -m src.ml.train
-    # No expone puertos
+    command: >
+      bash -c "
+        echo '=== Iniciando Entrenamiento de Modelos ===' &&
+        mkdir -p notebooks/output &&
+        papermill notebooks/02_Modelo_Base.ipynb notebooks/output/02_Modelo_Base_output.ipynb --log-output &&
+        papermill notebooks/03_Optimización.ipynb notebooks/output/03_Optimización_output.ipynb --log-output &&
+        papermill notebooks/04_Evaluación.ipynb notebooks/output/04_Evaluación_output.ipynb --log-output &&
+        papermill notebooks/05_Export_Modelo.ipynb notebooks/output/05_Export_Modelo_output.ipynb --log-output &&
+        echo '=== Entrenamiento Completado ==='
+      "
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: "no"
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  models-data:
+    driver: local
+  processed-data:
+    driver: local

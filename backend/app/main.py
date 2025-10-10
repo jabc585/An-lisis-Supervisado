@@ -8,7 +8,14 @@ from .config import settings
 from .model import satisfaction_model
 from .preprocessing import preprocessor
 from .utils import get_db_data, validate_input_data
+import sys
+from pathlib import Path
 
+# Asegurar que el directorio raíz esté en el path
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+    
 app = FastAPI(title=settings.APP_NAME, version=settings.VERSION)
 
 # Configurar CORS en la aplicación FastAPI
@@ -38,19 +45,25 @@ def get_db_connection():
 
 @app.on_event("startup")
 async def startup_event():
-    """Cargar modelos al iniciar la aplicación"""
+    """Cargar un modelo disponible al iniciar la aplicación (solo modelos definidos en settings.MODEL_BASIC_PATHS)."""
     print("Cargando modelos de ML...")
-    # Intentar con modelo básico por defecto
-    success = satisfaction_model.load_model("logistic_regression_base")
-    if success:
-        print("Modelo básico 'logistic_regression_base' cargado exitosamente")
-    else:
-        # Fallback a legacy si no existe el básico
-        print("Fallo cargando 'logistic_regression_base'. Probando 'logistic' legacy...")
-        success_legacy = satisfaction_model.load_model("logistic")
-        if success_legacy:
-            print("Modelo legacy 'logistic' cargado exitosamente")
-            print("No se pudo cargar ningún modelo en el arranque")
+    preferred = "logistic_regression_base"
+    try_order = []
+    if preferred in settings.MODEL_BASIC_PATHS:
+        try_order.append(preferred)
+    try_order += [k for k in settings.MODEL_BASIC_PATHS.keys() if k != preferred]
+
+    loaded = False
+    for name in try_order:
+        try:
+            if satisfaction_model.load_model(name):
+                print(f"Modelo '{name}' cargado exitosamente")
+                loaded = True
+                break
+        except Exception as e:
+            print(f"No se pudo cargar el modelo '{name}': {e}")
+    if not loaded:
+        print(f"No se pudo cargar ningún modelo de {list(settings.MODEL_BASIC_PATHS.keys())}")
 
 @app.get("/")
 async def root():
@@ -59,10 +72,9 @@ async def root():
         "version": settings.VERSION,
         "endpoints": {
             "docs": "/docs",
-            "passengers": "/passengers",
-            "stats": "/stats",
             "predict": "/predict",
-            "model_info": "/model/info"
+            "features": "/features",
+            "health": "/health",
         }
     }
 
@@ -104,6 +116,37 @@ async def get_features():
     return {
         "model": satisfaction_model.current_model,
         "feature_names": feature_names,
+    }
+
+@app.get("/model/info")
+async def model_info():
+    """Información de modelos disponibles y cargados."""
+    try:
+        return satisfaction_model.get_model_info()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/model/switch")
+async def model_switch(input_data: ModelSwitchInput):
+    """Cambiar el modelo activo a uno de los configurados en settings.MODEL_BASIC_PATHS."""
+    try:
+        ok = satisfaction_model.load_model(input_data.model_name)
+        if not ok:
+            raise HTTPException(status_code=400, detail=f"No se pudo cargar el modelo '{input_data.model_name}'")
+        return satisfaction_model.get_model_info()
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/health")
+async def health():
+    """Comprobación simple de salud."""
+    return {
+        "status": "ok",
+        "model_loaded": satisfaction_model.current_model is not None,
+        "current_model": satisfaction_model.current_model,
+        "version": settings.VERSION,
     }
 
 if __name__ == "__main__":
