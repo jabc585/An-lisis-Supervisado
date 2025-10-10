@@ -1,33 +1,33 @@
-# Base Python 3.11 
 FROM python:3.11-slim
 
-
-# Buenas prácticas y reproducibilidad
+# Variables de entorno
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PYTHONPATH=/app
 
-
-# Dependencias de sistemas mínimas; añadir más si algún equipo lo requiriera
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential curl wget ca-certificates \
-&& rm -rf /var/lib/apt/lists/*
-
-# Directorio de Trabajo estándar
 WORKDIR /app
 
-## Instala dependencias primero para aprovechar caché
-## Se espera que el equipo mantenga requirements.txt actualizado
-COPY requirements.txt /app/requirements.txt
-RUN pip install --upgrade pip && pip install -r /app/requirements.txt
+# Instalar dependencias del sistema
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    build-essential \
+    sqlite3 \
+    && rm -rf /var/lib/apt/lists/*
 
-## Copia del código
-COPY . /app
+# Instalar dependencias de Python
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip install python-dotenv
 
-## Usuario no root por seguridad
-RUN useradd -m appuser && chown -R appuser:appuser /app
-USER appuser
+# Copiar el código
+COPY . .
 
-## Comando por defecto: orquesta ETL, SQL, backend y frontend
-CMD ["python", "run_pipeline.py"]
+# Verificar la base de datos
+RUN ls -la /app/data/processed/
+
+# Exponer puerto para Streamlit
+EXPOSE 8501
+
+# Comando por defecto
+CMD ["streamlit", "run", "frontend/app.py", "--server.port=8501", "--server.address=0.0.0.0"]
