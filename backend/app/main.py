@@ -8,7 +8,14 @@ from .config import settings
 from .model import satisfaction_model
 from .preprocessing import preprocessor
 from .utils import get_db_data, validate_input_data
+import sys
+from pathlib import Path
 
+# Asegurar que el directorio raíz esté en el path
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+    
 app = FastAPI(title=settings.APP_NAME, version=settings.VERSION)
 
 # Configurar CORS en la aplicación FastAPI
