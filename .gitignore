@@ -20,3 +20,7 @@ __pycache__/
 .env
 .venv/
 venv/
+
+# Logs de seguridad
+pipeline_security.log
+*.log
