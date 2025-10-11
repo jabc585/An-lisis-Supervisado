@@ -1,48 +1,50 @@
 # ===================================
 # CORE DATA SCIENCE
 # ===================================
-numpy==1.26.2
-pandas==2.1.3
-scipy==1.11.4
-scikit-learn==1.3.2
+numpy>=1.26.0,<2.0.0
+pandas>=2.1.0,<3.0.0
+scipy>=1.11.0,<2.0.0
+scikit-learn>=1.3.0,<2.0.0
+joblib>=1.3.0  # Para serialización de modelos
 
 # ===================================
 # MACHINE LEARNING
 # ===================================
-xgboost==2.0.3
+xgboost>=2.0.3,<3.0.0
 
 # ===================================
-# VISUALIZATION (solo si se usan en backend o exportación)
+# VISUALIZATION
 # ===================================
-matplotlib==3.8.2
-seaborn==0.13.2
-plotly==5.18.0
-# altair==4.2.2
+matplotlib>=3.8.0,<4.0.0
+seaborn>=0.13.0,<1.0.0
+plotly>=5.18.0,<6.0.0
 
 # ===================================
 # WEB FRAMEWORKS (API + UI)
 # ===================================
-# FastAPI (ligero y asíncrono)
-fastapi==0.104.1
-uvicorn[standard]==0.24.0
-pydantic==2.5.0
-python-multipart==0.0.6
+# FastAPI y servidor
+fastapi>=0.104.1,<1.0.0
+uvicorn[standard]>=0.24.0,<1.0.0
+pydantic>=2.5.0,<3.0.0
+python-multipart>=0.0.6,<1.0.0
 
-# Streamlit (solo si usas UI interactiva)
-streamlit==1.28.1
+# Streamlit para UI interactiva
+streamlit>=1.28.1,<2.0.0
 
 # ===================================
-# NOTEBOOK AUTOMATION (ejecución programática)
+# NOTEBOOK AUTOMATION
 # ===================================
-papermill==2.4.0
-nbformat==5.9.2
-nbconvert==7.12.0
-ipykernel==6.27.1  # solo si necesitas ejecutar notebooks con kernels
+papermill>=2.4.0,<3.0.0
+ipykernel>=6.27.0,<7.0.0
+
+# ===================================
+# TESTING
+# ===================================
+pytest>=7.4.0,<8.0.0
+pytest-cov>=4.1.0,<5.0.0
 
 # ===================================
 # UTILITIES
 # ===================================
-python-dotenv==1.0.0
-requests==2.31.0
-pyyaml==6.0.1
-typing-extensions==4.8.0
+python-dotenv>=1.0.0,<2.0.0
+requests>=2.31.0,<3.0.0
