@@ -170,28 +170,29 @@ def run_etl_notebook():
     security_logger.info(f"Iniciando ejecución de notebook: {validated_nb.name}")
     
     # Usar archivo temporal para salida (se autodestruye)
-    with tempfile.NamedTemporaryFile(suffix=".ipynb", delete=True) as tmp:
+    with tempfile.NamedTemporaryFile(suffix=".ipynb", delete=False) as tmp:
         output_path = tmp.name
-        try:
-            # Ejecutar con timeout
-            pm.execute_notebook(
-                input_path=str(validated_nb),
-                output_path=output_path,
-                parameters={},
-                kernel_name="python3",
-                execution_timeout=MAX_NOTEBOOK_TIMEOUT,
-                timeout=MAX_NOTEBOOK_TIMEOUT
-            )
-            print("[ETL] ✓ Notebook ejecutado exitosamente")
-            security_logger.info("Notebook ejecutado correctamente")
-        except pm.exceptions.PapermillExecutionError as e:
-            security_logger.error(f"Error de ejecución en notebook: {e}")
-            print(f"[ERROR] Falló la ejecución del notebook ETL: {e}")
-            sys.exit(1)
-        except Exception as e:
-            security_logger.error(f"Error inesperado ejecutando notebook: {e}")
-            print(f"[ERROR] Error inesperado: {e}")
-            sys.exit(1)
+    
+    try:
+        # Ejecutar con timeout
+        pm.execute_notebook(
+            input_path=str(validated_nb),
+            output_path=output_path,
+            parameters={},
+            kernel_name="python3",
+            execution_timeout=MAX_NOTEBOOK_TIMEOUT,
+            timeout=MAX_NOTEBOOK_TIMEOUT
+        )
+        print("[ETL] ✓ Notebook ejecutado exitosamente")
+        security_logger.info("Notebook ejecutado correctamente")
+    except pm.exceptions.PapermillExecutionError as e:
+        security_logger.error(f"Error de ejecución en notebook: {e}")
+        print(f"[ERROR] Falló la ejecución del notebook ETL: {e}")
+        sys.exit(1)
+    except Exception as e:
+        security_logger.error(f"Error inesperado ejecutando notebook: {e}")
+        print(f"[ERROR] Error inesperado: {e}")
+        sys.exit(1)
 
 
 def run_sql_creator():
