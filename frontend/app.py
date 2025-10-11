@@ -4,7 +4,13 @@ import sqlite3
 from pathlib import Path
 import sys
 import logging
+import hashlib
+import os
 from typing import Optional
+from dotenv import load_dotenv
+
+# Cargar variables de entorno
+load_dotenv()
 
 # Asegurar que 'frontend/modules' esté importable
 sys.path.append(str(Path(__file__).resolve().parent))
@@ -20,9 +26,53 @@ st.set_page_config(
     layout="wide"
 )
 
-# Logging
-logging.basicConfig(level=logging.INFO)
+# Logging de seguridad
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
 logger = logging.getLogger(__name__)
+security_logger = logging.getLogger("security.frontend")
+
+# Funciones de seguridad
+ROOT = Path(__file__).resolve().parents[1]
+
+def validate_path(path: Path, base_dir: Path = ROOT) -> Path:
+    """Valida que una ruta esté dentro del directorio base (previene path traversal)"""
+    try:
+        resolved_path = path.resolve()
+        resolved_base = base_dir.resolve()
+        if not str(resolved_path).startswith(str(resolved_base)):
+            security_logger.error(f"Path traversal attempt detected: {path}")
+            raise ValueError(f"Path no permitido: {path}")
+        return resolved_path
+    except Exception as e:
+        security_logger.error(f"Error validando path: {e}")
+        raise
+
+def compute_file_hash(filepath: Path) -> str:
+    """Calcula hash SHA256 para verificación de integridad"""
+    sha256_hash = hashlib.sha256()
+    try:
+        with open(filepath, "rb") as f:
+            for byte_block in iter(lambda: f.read(4096), b""):
+                sha256_hash.update(byte_block)
+        return sha256_hash.hexdigest()
+    except Exception as e:
+        security_logger.error(f"Error calculando hash: {e}")
+        return ""
+
+def verify_file_integrity(filepath: Path) -> bool:
+    """Verifica existencia y permisos de archivo"""
+    if not filepath.exists():
+        security_logger.error(f"Archivo no encontrado: {filepath}")
+        return False
+    if not os.access(filepath, os.R_OK):
+        security_logger.error(f"Sin permisos de lectura: {filepath}")
+        return False
+    file_hash = compute_file_hash(filepath)
+    security_logger.info(f"Verificación - {filepath.name}: {file_hash[:16]}...")
+    return True
 
 @st.cache_data(show_spinner=False, ttl=3600)
 def load_data() -> Optional[pd.DataFrame]:
@@ -44,14 +94,29 @@ def load_data() -> Optional[pd.DataFrame]:
             st.info("Se intentaron las siguientes rutas:")
             for p in possible_paths:
                 st.write(f"- {p} (Existe: {p.exists()})")
+            security_logger.error("No se encontró la base de datos")
+            return None
+        
+        # Validar ruta de base de datos
+        try:
+            validated_db_path = validate_path(db_path, ROOT)
+            if not verify_file_integrity(validated_db_path):
+                st.error("❌ Base de datos no accesible")
+                security_logger.error(f"Base de datos no accesible: {validated_db_path}")
+                return None
+        except ValueError as e:
+            st.error("❌ Ruta de base de datos no válida")
+            security_logger.error(f"Path inválido: {e}")
             return None
 
-        conn = sqlite3.connect(str(db_path))
+        conn = sqlite3.connect(str(validated_db_path), timeout=10.0)
+        security_logger.info("Conexión a base de datos establecida")
         try:
             cursor = conn.cursor()
             cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='airline_passenger_satisfaction'")
             if not cursor.fetchone():
                 st.error("❌ La tabla 'airline_passenger_satisfaction' no existe en la base de datos")
+                security_logger.error("Tabla no encontrada en la base de datos")
                 return None
 
             df = pd.read_sql_query("SELECT * FROM airline_passenger_satisfaction", conn)
@@ -60,6 +125,7 @@ def load_data() -> Optional[pd.DataFrame]:
 
         if df.empty:
             st.warning("⚠️ La tabla no contiene datos")
+            security_logger.warning("Tabla vacía")
             return None
 
         logger.info(f"Datos cargados: {len(df)} registros")
@@ -68,10 +134,12 @@ def load_data() -> Optional[pd.DataFrame]:
     except sqlite3.Error as e:
         st.error(f"❌ Error de base de datos: {str(e)}")
         logger.error(f"Database error: {str(e)}")
+        security_logger.error(f"Error de base de datos: {str(e)}")
         return None
     except Exception as e:
         st.error(f"❌ Error inesperado al cargar datos: {str(e)}")
         logger.error(f"Unexpected error loading data: {str(e)}")
+        security_logger.error(f"Error inesperado al cargar datos: {str(e)}")
         return None
 
 
@@ -92,6 +160,11 @@ def show_models():
 
 def main():
     """Aplicación principal que controla la navegación y módulos"""
+    # Log de inicio
+    security_logger.info("Iniciando aplicación Streamlit")
+    env_mode = os.getenv("ENV", "development")
+    security_logger.info(f"Modo: {env_mode}")
+    
     # Título principal
     #st.title("✈️ Airline Passenger Satisfaction Analysis")
 
