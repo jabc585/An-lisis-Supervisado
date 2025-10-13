@@ -8,8 +8,13 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Data pesada
-#ata/raw/*
+#data/raw/*
 # data/processed/*
+
+# Bases de datos (archivos generados)
+*.db
+*.sqlite
+*.sqlite3
 
 
 # Modelos
@@ -20,3 +25,7 @@ __pycache__/
 .env
 .venv/
 venv/
+
+# Logs de seguridad
+pipeline_security.log
+*.log
