@@ -24,7 +24,7 @@
 Este proyecto implementa un sistema de <strong>clasificación</strong> que permite predecir la satisfacción de los clientes de las aerolineas. Hemos desarrollado y comparado múltiples modelos de machine learning, incluyendo Random Forest, Modelo KNN, Decission Tree y Naives Bayes optimizando sus parámetros para lograr el mejor rendimiento predictivo. El sistema está containerizado con Docker para garantizar la reproducibilidad y despliegue consistente en diferentes entornos.
 </p>  
 
- ### 🛜 Fronted
+![screenshot](images/screenshot.png)
 
 
 ---
@@ -91,6 +91,12 @@ Este proyecto implementa un sistema de <strong>clasificación</strong> que permi
 ![Jupyter](https://img.shields.io/badge/-Jupyter-F37626?logo=jupyter&logoColor=white)
 ![NumPy](https://img.shields.io/badge/-NumPy-013243?logo=numpy&logoColor=white)
 ![Matplotlib](https://img.shields.io/badge/-Matplotlib-11557c?logo=matplotlib&logoColor=white)
+
+### 🌐 Frontend  
+
+![Streamlit](https://img.shields.io/badge/-Streamlit-a50050?logo=streamlit&logoColor=white)
+![CSS3](https://img.shields.io/badge/-CSS3-a50050?logo=css3&logoColor=white)
+
 
 ---
 
@@ -240,10 +246,10 @@ python src/predict.py
 
 | Nombre | GitHub | LinkedIn |
 |--------|--------|----------|
-| **[José Andrés Lázaro]** | [![GitHub](https://github.com/Lazaroth93)]([https://github.com/Lazaroth93]) | [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?logo=linkedin&logoColor=white)]([https://www.linkedin.com/in/andres-lazaro-/?originalSubdomain=es]) |
-| **[Johi Ortiz Vallejos]** | [![GitHub](https://github.com/Lazaroth93)]([https://github.com/johiortiz]) | [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?logo=linkedin&logoColor=white)]([https://www.linkedin.com/in/johi-ortiz-vallejos/]]) |
-| **[Jabeich Andrés Benavides]** | [![GitHub](https://github.com/Lazaroth93)]([https://github.com/Jab-bee]) | [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?logo=linkedin&logoColor=white)]([https://www.linkedin.com/in/jabeich-benavides/]) |
-| **[Bunty Nanwani]** | [![GitHub](https://github.com/Lazaroth93)]([https://www.linkedin.com/in/buntynanwani/]) | [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?logo=linkedin&logoColor=white)]([https://www.linkedin.com/in/buntynanwani/]) |
+| **[José Andrés Lázaro]** | [![GitHub](https://img.shields.io/badge/GitHub-181717?logo=github&logoColor=white)]([https://github.com/Lazaroth93]) | [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?logo=linkedin&logoColor=white)]([https://www.linkedin.com/in/andres-lazaro-/?originalSubdomain=es]) |
+| **[Johi Ortiz Vallejos]** | [![GitHub](https://img.shields.io/badge/GitHub-181717?logo=github&logoColor=white)]([https://github.com/johiortiz]) | [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?logo=linkedin&logoColor=white)]([https://www.linkedin.com/in/johi-ortiz-vallejos/]]) |
+| **[Jabeich Andrés Benavides]** | [![GitHub](https://img.shields.io/badge/GitHub-181717?logo=github&logoColor=white)]([https://github.com/Jab-bee]) | [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?logo=linkedin&logoColor=white)]([https://www.linkedin.com/in/jabeich-benavides/]) |
+| **[Bunty Nanwani]** | [![GitHub](https://img.shields.io/badge/GitHub-181717?logo=github&logoColor=white)]([https://www.linkedin.com/in/buntynanwani/]) | [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?logo=linkedin&logoColor=white)]([https://www.linkedin.com/in/buntynanwani/]) |
 | **[Aroa Mateo Gómez]** | [![GitHub](https://img.shields.io/badge/GitHub-181717?logo=github&logoColor=white)]([https://github.com/Arowi95]) | [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?logo=linkedin&logoColor=white)]([https://www.linkedin.com/in/aroamateogomez/]) |
 
 ---
