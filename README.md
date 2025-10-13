@@ -44,7 +44,7 @@ Este proyecto implementa un sistema de <strong>clasificación</strong> que permi
 
 - [Repositorio en GitHub]([https://github.com/Factoria-F5-madrid/project-ai-clasificacion_G2]) 
 - [Dataset Original]([https://drive.google.com/file/d/1oKFnhKBtO_-eEYenjplsVJAzbcAOYspq/view?pli=1])
-- [Organización a través del método KanBan] (https://github.com/orgs/Factoria-F5-madrid/projects/40)
+- [Organización a través del método KanBan] ([https://github.com/orgs/Factoria-F5-madrid/projects/40])
 
 ---
 
@@ -100,73 +100,38 @@ Este proyecto implementa un sistema de <strong>clasificación</strong> que permi
 ## 📁 Estructura del Proyecto
 
 ```text
-[project-ia-clasificacion_G2]/
-├── backend/
-│   ├── app/
-│   │   ├── __init__.py
+project-ai-clasificacion_G2/
+├──  .vscode/
+│   └── settings.json
+├──  backend/
+│   ├──  app/
+│   │   ├── init.py
 │   │   ├── config.py
 │   │   ├── main.py
 │   │   ├── model.py
 │   │   ├── preprocessing.py
 │   │   └── utils.py
-│   ├── tests/
-│   │   ├── test_model.py
-│   │   └── test_preprocessing.py
-│   ├── Dockerfile
-│   └── requirements.txt
-│
-├── data/
-│   ├── raw/
-│   │   └── airline_passenger_satisfaction.csv
-│   ├── processed/
-│   │   └── airline_passenger_satisfaction.db
-│   └── cleaned/
-│       └── .gitkeep
-│
-├── notebooks/
-│   ├── 01_EDA.ipynb
-│   ├── 02_Modelo_Base.ipynb
-│   ├── 03_Optimización.ipynb
-│   ├── 04_Evaluación.ipynb
-│   └── 05_Export_Modelo.ipynb
-│
-├── src/
-│   ├── preprocessing/
-│   │   └── (archivos de preprocessing.py)
-│   ├── models/
-│   │   └── (archivos de model.py)
-│   ├── utils/
-│   │   └── (archivos de utils.py)
-│   └── config/
-│       └── (archivos de config.py)
-│
-├── docker/
-│   ├── Dockerfile
-│   └── docker-compose.yml
-│
-├── models/
-│   ├── decision_tree_model_base.pkl
-│   ├── gradient_boosting_model_base.pkl
-│   ├── knn_model_base.pkl
-│   ├── logistic_regression_model_base.pkl
-│   ├── naive_bayes_model_base.pkl
-│   ├── random_forest_model_base.pkl
-│   ├── xgboost_model_base.pkl
-│   └── model_comparison_results_base.csv
-│
-├── frontend/
-│   ├── modules/
-│   │   ├── __init__.py
-│   │   ├── dashboard.py
-│   │   ├── data_loader.py
-│   │   ├── models.py
-│   │   └── utils.py
-│   ├── app.py
-│   ├── Dockerfile
-│   └── requirements.txt
-│
-├── docs/
-│   ├── plots/
+│   └──  tests/
+│       ├── conftest.py
+│       ├── test_model.py
+│       └── test_preprocessing.py
+├──  data/
+│   ├──  external/
+│   │   ├── .gitkeep
+│   │   └── ETL.ipynb
+│   ├──  processed/
+│   │   ├── .gitkeep
+│   │   ├── Creator_data.py
+│   │   ├── SQL_creator.py
+│   │   ├── airline_passenger_satisfaction.db
+│   │   └── airline_passenger_satisfaction_2.db
+│   └──  raw/
+│       ├── .gitkeep
+│       └── airline_passenger_satisfaction.csv
+├──  docs/
+│   ├──  plots/
+│   │   ├──  Decission_tree/
+│   │   ├──  KN/ (11 archivos)
 │   │   ├── cm_decision_tree_base.png
 │   │   ├── cm_gradient_boosting_base.png
 │   │   ├── cm_knn_base.png
@@ -183,22 +148,67 @@ Este proyecto implementa un sistema de <strong>clasificación</strong> que permi
 │   │   ├── roc_naive_bayes_base.png
 │   │   ├── roc_random_forest_base.png
 │   │   └── roc_xgboost_base.png
+│   ├──  results/
+│   │   ├── model_comparison.csv
+│   │   └── model_comparison.md
 │   ├── informe_tecnico.md
 │   ├── presentacion_negocio.md
 │   ├── presentacion_tecnica.md
 │   └── trello_link.txt
-│
+├──  frontend/
+│   ├──  modules/
+│   │   ├── init.py
+│   │   ├── dashboard.py
+│   │   ├── data_loader.py
+│   │   ├── models.py
+│   │   └── utils.py
+│   └── app.py
+|
+|
+├──  images/
+│   │    ├── logoempresasinfondo.png
+│   │    ├── logoempresa.png
+│   │   
+├──  models/
+│   ├──  Decission_tree/
+│   ├──  KN/ (8 archivos .pkl)
+│   ├── .gitkeep
+│   ├── decision_tree_model_base.pkl
+│   ├── gradient_boosting_model_base.pkl
+│   ├── knn_model_base.pkl
+│   ├── logistic_regression_model_base.pkl
+│   ├── model_comparison_results_base.csv
+│   ├── naive_bayes_model_base.pkl
+│   ├── random_forest_model_base.pkl
+│   └── xgboost_model_base.pkl
+├──  notebooks/
+│   ├── 01_EDA.ipynb
+│   ├── 02_Modelo_Base.ipynb
+│   ├── 03_Optimización.ipynb
+│   ├── 04_Evaluación.ipynb
+│   ├── 05_Export_Modelo.ipynb
+│   ├── 06_ModeloKNN.ipynb
+│   ├── 07_Decission_Tree.ipynb
+│   ├── 08_Modelo_Naive_bayes.ipynb
+│   └── 09_Modelo_XG_optimo.ipynb
+├──  test/
+│   ├── Descripciones de como funciona.md
+│   ├── Seguridad.md
+│   ├── pipeline_security.log
+│   ├── test_security.py
+│   └── verify_security.py
 ├── .dockerignore
+├── .env
+├── .env.example
 ├── .gitignore
-├── docker-compose.yml
-├── docker-helper.sh
-├── ETL.ipynb
+├── Dockerfile
 ├── README.md
 ├── README_DOCKER.md
+├── docker-compose.yml
+├── docker-helper.sh
+├── pipeline_security.log
 ├── requirements.txt
-├── run_pipeline.py
-├── setup.py
-└── SQL_creator.py
+└── run_pipeline.py
 ```
 
 ## ✍️ Instrucciones de Uso
