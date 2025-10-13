@@ -327,7 +327,7 @@ def main():
     #st.title("✈️ Airline Passenger Satisfaction Analysis")
 
     # Sidebar para navegación
-    st.sidebar.image("/Users/aroamateogomez/Desktop/BootcampIA/Proyecto 6/project-ai-clasificacion_G2/images/logo empresa.png", width=150)
+    st.sidebar.image("../images/logo empresa.png", width=150)
     st.sidebar.title("Navegación")
 
     app_mode = st.sidebar.selectbox(
