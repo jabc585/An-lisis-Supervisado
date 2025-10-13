@@ -2,7 +2,6 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-from modules.data_loader import preprocess_data
 
 def show_dashboard(df: pd.DataFrame):
     """Dashboard principal optimizado con Plotly"""
@@ -99,13 +98,19 @@ def calculate_satisfaction_rate(df: pd.DataFrame) -> float:
     if 'Satisfaction' not in df.columns or df.empty:
         return 0.0
     
-    satisfaction_map = {'satisfied': 1, '1': 1, 'neutral or dissatisfied': 0, '0': 0}
-    df['satisfaction_numeric'] = df['Satisfaction'].map(satisfaction_map).fillna(0)
-    return df['satisfaction_numeric'].mean() * 100
+    # Mapeo flexible de valores de satisfacción
+    satisfaction_values = []
+    for val in df['Satisfaction']:
+        if val in ['satisfied', '1', 1, True]:
+            satisfaction_values.append(1)
+        else:
+            satisfaction_values.append(0)
+    
+    return sum(satisfaction_values) / len(satisfaction_values) * 100
 
 def calculate_avg_delay(df: pd.DataFrame) -> float:
     """Calcula retraso promedio"""
-    delay_cols = ['Departure_Delay_in_Minutes', 'Arrival_Delay_in_Minutes']
+    delay_cols = ['Departure_Delay_in_Minutes', 'Arrival_Delay_in_Minutes', 'Departure_Delay', 'Arrival_Delay']
     for col in delay_cols:
         if col in df.columns:
             return pd.to_numeric(df[col], errors='coerce').mean()
@@ -117,7 +122,7 @@ def calculate_avg_rating(df: pd.DataFrame) -> float:
         return pd.to_numeric(df['Overall_Rating'], errors='coerce').mean()
     
     # Calcular rating si no existe
-    rating_cols = [col for col in df.columns if 'service' in col.lower() or 'rating' in col.lower()]
+    rating_cols = [col for col in df.columns if any(keyword in col.lower() for keyword in ['service', 'rating', 'quality', 'comfort'])]
     if rating_cols:
         numeric_ratings = df[rating_cols].apply(pd.to_numeric, errors='coerce')
         return numeric_ratings.mean().mean()
@@ -146,53 +151,75 @@ def show_analysis(df: pd.DataFrame):
 def plot_satisfaction_by_category(df: pd.DataFrame, category_col: str, title: str):
     """Gráfico de satisfacción por categoría"""
     if category_col not in df.columns or 'Satisfaction' not in df.columns:
-        st.info("ℹ️ Datos insuficientes")
+        st.info(f"ℹ️ Datos insuficientes para {title}")
         return
     
     try:
-        # Preparar datos
-        cross_tab = pd.crosstab(df[category_col], df['Satisfaction'], normalize='index') * 100
+        # Preparar datos - versión más robusta
+        satisfaction_map = {}
+        for val in df['Satisfaction'].unique():
+            if str(val).lower() in ['satisfied', '1', '1.0', 1]:
+                satisfaction_map[val] = 'Satisfecho'
+            else:
+                satisfaction_map[val] = 'Insatisfecho'
         
-        # Crear gráfico Plotly
-        fig = px.bar(
-            cross_tab, 
-            x=cross_tab.index,
-            y=cross_tab.columns[0] if len(cross_tab.columns) > 0 else cross_tab.columns,
+        df['Satisfaction_Group'] = df['Satisfaction'].map(satisfaction_map)
+        
+        # Crear gráfico de barras
+        fig = px.histogram(
+            df, 
+            x=category_col,
+            color='Satisfaction_Group',
+            barmode='group',
             title=title,
-            labels={'value': 'Porcentaje %', 'x': category_col}
+            labels={category_col: category_col.replace('_', ' ')}
         )
         
         fig.update_layout(showlegend=True, height=300)
         st.plotly_chart(fig, use_container_width=True)
         
     except Exception as e:
-        st.error(f"Error en gráfico: {str(e)}")
+        st.error(f"Error en gráfico {title}: {str(e)}")
 
 def plot_age_satisfaction(df: pd.DataFrame):
     """Gráfico de edad vs satisfacción"""
     if 'Age' not in df.columns or 'Satisfaction' not in df.columns:
+        st.info("ℹ️ Datos insuficientes para gráfico de edad")
         return
     
     try:
-        fig = px.violin(
+        # Crear grupos de satisfacción
+        satisfaction_map = {}
+        for val in df['Satisfaction'].unique():
+            if str(val).lower() in ['satisfied', '1', '1.0', 1]:
+                satisfaction_map[val] = 'Satisfecho'
+            else:
+                satisfaction_map[val] = 'Insatisfecho'
+        
+        df['Satisfaction_Group'] = df['Satisfaction'].map(satisfaction_map)
+        
+        fig = px.box(
             df, 
-            x='Satisfaction', 
+            x='Satisfaction_Group', 
             y='Age', 
-            color='Satisfaction',
-            box=True,
-            points="all",
+            color='Satisfaction_Group',
             title="Distribución de Edad por Nivel de Satisfacción"
         )
         st.plotly_chart(fig, use_container_width=True)
-    except Exception:
+    except Exception as e:
+        st.error(f"Error en gráfico de edad: {str(e)}")
         # Fallback a gráfico simple
-        st.bar_chart(df.groupby('Satisfaction')['Age'].mean())
+        try:
+            st.bar_chart(df.groupby('Satisfaction')['Age'].mean())
+        except:
+            pass
 
 def show_data_explorer(df: pd.DataFrame):
     """Explorador de datos optimizado"""
     st.header("🔍 Explorador de Datos")
     
     if df.empty:
+        st.warning("⚠️ No hay datos para mostrar")
         return
     
     # Controles de visualización
@@ -205,7 +232,7 @@ def show_data_explorer(df: pd.DataFrame):
         selected_columns = st.multiselect(
             "Columnas a mostrar:",
             df.columns.tolist(),
-            default=df.columns[:6].tolist()  # Primeras 6 columnas por defecto
+            default=df.columns[:6].tolist() if len(df.columns) >= 6 else df.columns.tolist()
         )
     
     # Aplicar filtros de visualización
@@ -225,3 +252,8 @@ def show_data_explorer(df: pd.DataFrame):
         if not display_df.empty:
             st.write(f"**Forma:** {display_df.shape[0]} filas × {display_df.shape[1]} columnas")
             st.write(f"**Memoria usada:** {display_df.memory_usage(deep=True).sum() / 1024**2:.2f} MB")
+
+# Función de preprocesamiento para compatibilidad
+def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
+    """Preprocesamiento básico para compatibilidad"""
+    return df

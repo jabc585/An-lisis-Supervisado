@@ -4,6 +4,8 @@ import plotly.graph_objects as go
 import plotly.express as px
 import streamlit as st
 from typing import List, Optional
+from plotly.colors import hex_to_rgb
+import matplotlib.pyplot as plt
 
 class RadarChartManager:
     """Gestor optimizado para gráficos de radar"""
@@ -92,17 +94,23 @@ class RadarChartManager:
             
             # Nombre del grupo
             group_name = groups[i] if group_column else 'Promedio'
+            # Color y relleno
+            color = colors[i % len(colors)]
+            rgba_fill = None
+            if fill_area:
+                rgb = hex_to_rgb(color)
+                rgba_fill = f"rgba({rgb[0]},{rgb[1]},{rgb[2]},0.2)"
             
             fig.add_trace(go.Scatterpolar(
                 r=values,
                 theta=angles,
                 name=group_name,
                 fill='toself' if fill_area else 'none',
-                fillcolor=f'rgba{px.colors.hex_to_rgb(colors[i % len(colors)] + (0.2,)}' if fill_area else None,
-                line=dict(color=colors[i % len(colors)], width=2),
+                fillcolor=rgba_fill,
+                line=dict(color=color, width=2),
                 marker=dict(
                     size=6 if show_points else 0,
-                    color=colors[i % len(colors)]
+                    color=color
                 ),
                 hovertemplate=(
                     f"<b>{group_name}</b><br>" +
@@ -171,7 +179,7 @@ class RadarChartManager:
             selected_dims = st.multiselect(
                 "📏 Dimensiones para el radar (mínimo 3):",
                 options=all_dims,
-                default=suggested_dims[:min(4, len(suggested_dims))],
+                default=suggested_dims[:min(5, len(suggested_dims))],
                 help="Selecciona métricas numéricas para comparar",
                 key=f"{key_prefix}dims"
             )
@@ -216,6 +224,24 @@ class RadarChartManager:
                         help="Métricas estadísticas básicas",
                         key=f"{key_prefix}stats"
                     )
+            # Opción de estilo Matplotlib (similar al ejemplo solicitado)
+            use_matplotlib = st.checkbox(
+                "Usar estilo Matplotlib (simple)",
+                value=True,
+                help="Dibuja un radar simple con líneas y relleno por modelo",
+                key=f"{key_prefix}mpl"
+            )
+            # Selector de modelos (si existe columna 'Model')
+            if 'Model' in df.columns:
+                model_options = df['Model'].astype(str).tolist()
+                selected_models = st.multiselect(
+                    "Modelos a mostrar:",
+                    options=model_options,
+                    default=model_options,
+                    key=f"{key_prefix}models"
+                )
+            else:
+                selected_models = None
         
         # Validación mínima de dimensiones
         if len(selected_dims) < 3:
@@ -230,22 +256,47 @@ class RadarChartManager:
             return
         
         try:
-            # Construir y mostrar gráfico
-            fig = self.build_radar_chart(
-                df=df,
-                dimensions=selected_dims,
-                group_column=None if group_col == "(Ninguno)" else group_col,
-                normalize=normalize,
-                show_points=show_points,
-                fill_area=fill_area
-            )
-            
-            st.plotly_chart(fig, use_container_width=True)
-            
-            # Estadísticas adicionales
-            if show_stats:
-                self._show_statistics(df, selected_dims, group_col)
-                
+            if use_matplotlib and selected_dims:
+                # Estilo Matplotlib como el ejemplo proporcionado
+                metrics = selected_dims
+                # Filtrar modelos si corresponde
+                plot_df = df.copy()
+                if selected_models is not None:
+                    plot_df = plot_df[plot_df['Model'].astype(str).isin(selected_models)]
+                # Preparar valores
+                values = plot_df[metrics].to_numpy(dtype=float)
+                labels = plot_df['Model'].astype(str).tolist() if 'Model' in plot_df.columns else [f"Serie {i+1}" for i in range(len(values))]
+                N = len(metrics)
+                angles = np.linspace(0, 2 * np.pi, N, endpoint=False).tolist()
+                angles += angles[:1]
+                plt.figure(figsize=(8, 8))
+                ax = plt.subplot(111, polar=True)
+                plt.xticks(angles[:-1], metrics, color='grey', size=10)
+                # Escala radial automática según datos (sin normalizar), similar al ejemplo
+                for i, label in enumerate(labels):
+                    vals = values[i].tolist()
+                    vals += vals[:1]
+                    ax.plot(angles, vals, linewidth=2, label=label)
+                    ax.fill(angles, vals, alpha=0.15)
+                plt.title("Comparación de Modelos - Radar Chart", size=15, y=1.1)
+                plt.legend(loc='upper right', bbox_to_anchor=(1.3, 1.1))
+                st.pyplot(plt.gcf(), clear_figure=True)
+                # Estadísticas opcionales
+                if show_stats:
+                    self._show_statistics(df, metrics, group_col)
+            else:
+                # Plotly (interactivo)
+                fig = self.build_radar_chart(
+                    df=df,
+                    dimensions=selected_dims,
+                    group_column=None if group_col == "(Ninguno)" else group_col,
+                    normalize=normalize,
+                    show_points=show_points,
+                    fill_area=fill_area
+                )
+                st.plotly_chart(fig, use_container_width=True)
+                if show_stats:
+                    self._show_statistics(df, selected_dims, group_col)
         except Exception as e:
             st.error(f"❌ Error generando radar: {str(e)}")
             st.info("💡 Verifica que los datos sean numéricos y tengan valores válidos")

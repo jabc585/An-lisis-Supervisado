@@ -1,6 +1,8 @@
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+import seaborn as sns
+import matplotlib.pyplot as plt
 
 def _build_violin_chart(
     df: pd.DataFrame,
@@ -47,16 +49,54 @@ def render(df: pd.DataFrame, key_prefix: str = "violin_") -> None:
         show_box = st.checkbox("Mostrar caja (box) dentro del violín", value=True, key=f"{key_prefix}box")
         orientation_choice = st.radio("Orientación", options=["Vertical", "Horizontal"], horizontal=True, key=f"{key_prefix}orient")
         orientation = "v" if orientation_choice == "Vertical" else "h"
+        use_matplotlib = st.checkbox("Usar estilo Seaborn/Matplotlib", value=True, help="Gráfico tipo seaborn.violinplot con hue y split si aplica", key=f"{key_prefix}mpl")
         
     try:
-        fig = _build_violin_chart(
-            df=df,
-            y_col=y_col,
-            x_col=None if x_col == "(Ninguno)" else x_col,
-            color_col=None if x_col == "(Ninguno)" else color_col,
-            show_points=show_points,
-            orientation=orientation,
-        )
-        st.plotly_chart(fig, use_container_width=True)
+        if use_matplotlib:
+            # Estilo Seaborn, similar al ejemplo solicitado
+            plt.figure(figsize=(8, 5))
+            plot_df = df.copy()
+            x_sel = None if x_col == "(Ninguno)" else x_col
+            hue_sel = None if color_col == "(Ninguno)" else color_col
+            split_ok = False
+            if hue_sel and x_sel:
+                # split=True solo si hue tiene exactamente 2 categorías
+                try:
+                    n_unique = plot_df[hue_sel].nunique(dropna=True)
+                    split_ok = (n_unique == 2)
+                except Exception:
+                    split_ok = False
+            # Orientación
+            orient = 'v' if orientation == 'v' else 'h'
+            sns.violinplot(
+                data=plot_df,
+                x=x_sel if orient == 'v' else None,
+                y=y_col if orient == 'v' else None,
+                hue=hue_sel,
+                split=split_ok,
+                orient=orient,
+                inner='box' if show_box else 'quartile',
+                cut=0
+            )
+            if orient == 'v':
+                plt.title(f"Distribución de {y_col}" + (f" por {x_sel}" if x_sel else "") + (f" y {hue_sel}" if hue_sel else ""))
+                plt.xlabel(x_sel if x_sel else "")
+                plt.ylabel(y_col)
+            else:
+                plt.title(f"Distribución de {y_col}" + (f" por {x_sel}" if x_sel else "") + (f" y {hue_sel}" if hue_sel else ""))
+                plt.xlabel(y_col)
+                plt.ylabel(x_sel if x_sel else "")
+            plt.tight_layout()
+            st.pyplot(plt.gcf(), clear_figure=True)
+        else:
+            fig = _build_violin_chart(
+                df=df,
+                y_col=y_col,
+                x_col=None if x_col == "(Ninguno)" else x_col,
+                color_col=None if color_col == "(Ninguno)" else color_col,
+                show_points=show_points,
+                orientation=orientation,
+            )
+            st.plotly_chart(fig, use_container_width=True)
     except Exception as e:
         st.error(f"No se pudo generar el violín: {e}")
