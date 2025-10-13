@@ -248,9 +248,14 @@ def show_general_comparison():
     **Recomendación**: Empezar con modelos simples e ir incrementando complejidad según necesidad.
     """)
 
-    def show_radar_and_violin_charts():
-        """Muestra gráficos de radar y violín comparando modelos base."""
+def show_radar_and_violin_charts():
+    """Muestra gráficos de radar y violín comparando modelos base."""
     st.markdown("### 🕸️ Radar y 🎻 Violín - Comparación de Modelos")
+
+    # Import required libraries
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+    import numpy as np
 
     try:
         # Cargar métricas desde el mismo origen que load_model_results()
