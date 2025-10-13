@@ -4,10 +4,15 @@ import sqlite3
 from pathlib import Path
 import sys
 import logging
+import traceback
 import hashlib
 import os
 from typing import Optional
 from dotenv import load_dotenv
+import subprocess
+import shlex
+import time
+from subprocess import Popen, PIPE, STDOUT
 
 # Cargar variables de entorno
 load_dotenv()
@@ -50,17 +55,117 @@ def validate_path(path: Path, base_dir: Path = ROOT) -> Path:
         security_logger.error(f"Error validando path: {e}")
         raise
 
-def compute_file_hash(filepath: Path) -> str:
-    """Calcula hash SHA256 para verificación de integridad"""
-    sha256_hash = hashlib.sha256()
+
+def run_creator_script(script_path: Path, timeout: int = 600) -> dict:
+    """Ejecuta de forma segura un script Python externo y captura salida.
+
+    Devuelve un dict con keys: returncode, stdout, stderr, duration_seconds
+    """
+    # Validar ruta
+    validated = validate_path(script_path, ROOT)
+    if not validated.exists():
+        raise FileNotFoundError(f"Script no encontrado: {validated}")
+
+    # Use list args to avoid shell quoting issues on Windows
+    cmd_list = [sys.executable, str(validated)]
+    security_logger.info(f"Ejecutando script: {' '.join(cmd_list)}")
+    start = time.time()
     try:
-        with open(filepath, "rb") as f:
-            for byte_block in iter(lambda: f.read(4096), b""):
-                sha256_hash.update(byte_block)
-        return sha256_hash.hexdigest()
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "utf-8"
+        proc = subprocess.run(
+            cmd_list,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=env,
+        )
+        stdout = proc.stdout or ""
+        stderr = proc.stderr or ""
+        duration = time.time() - start
+        return {
+            "returncode": proc.returncode,
+            "stdout": stdout,
+            "stderr": stderr,
+            "duration_seconds": duration,
+        }
+    except subprocess.TimeoutExpired as e:
+        security_logger.error(f"Timeout ejecutando script: {e}")
+        return {
+            "returncode": -1,
+            "stdout": getattr(e, 'stdout', '') or '',
+            "stderr": getattr(e, 'stderr', str(e)) or '',
+            "duration_seconds": time.time() - start,
+        }
     except Exception as e:
-        security_logger.error(f"Error calculando hash: {e}")
-        return ""
+        security_logger.exception("Error ejecutando script externo")
+        return {
+            "returncode": None,
+            "stdout": "",
+            "stderr": str(e),
+            "duration_seconds": time.time() - start,
+        }
+
+
+def run_creator_script_stream(script_path: Path, on_line=None, timeout: Optional[int] = None) -> dict:
+    """Ejecuta un script Python y stream de su salida línea a línea llamando on_line(line).
+
+    Devuelve dict similar a run_creator_script al finalizar.
+    """
+    validated = validate_path(script_path, ROOT)
+    if not validated.exists():
+        raise FileNotFoundError(f"Script no encontrado: {validated}")
+
+    cmd_list = [sys.executable, str(validated)]
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
+    start = time.time()
+    try:
+        proc = Popen(cmd_list, stdout=PIPE, stderr=STDOUT, env=env, text=True, bufsize=1)
+        aggregated = []
+        try:
+            # Read lines as they come
+            for line in proc.stdout:
+                if line is None:
+                    continue
+                cleaned = line.rstrip('\n')
+                aggregated.append(cleaned)
+                if on_line:
+                    try:
+                        on_line(cleaned)
+                    except Exception:
+                        security_logger.exception("Error en callback on_line")
+            proc.wait()
+        finally:
+            try:
+                proc.stdout.close()
+            except Exception:
+                pass
+
+        duration = time.time() - start
+        return {
+            "returncode": proc.returncode,
+            "stdout": "\n".join(aggregated),
+            "stderr": "",
+            "duration_seconds": duration,
+        }
+    except Exception as e:
+        security_logger.exception("Error ejecutando script en streaming")
+        return {
+            "returncode": None,
+            "stdout": "\n".join(aggregated) if 'aggregated' in locals() else "",
+            "stderr": str(e),
+            "duration_seconds": time.time() - start,
+        }
+
+
+def compute_file_hash(filepath: Path) -> str:
+    h = hashlib.sha256()
+    with open(filepath, 'rb') as f:
+        for chunk in iter(lambda: f.read(8192), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
 
 def verify_file_integrity(filepath: Path) -> bool:
     """Verifica existencia y permisos de archivo"""
@@ -70,9 +175,23 @@ def verify_file_integrity(filepath: Path) -> bool:
     if not os.access(filepath, os.R_OK):
         security_logger.error(f"Sin permisos de lectura: {filepath}")
         return False
-    file_hash = compute_file_hash(filepath)
-    security_logger.info(f"Verificación - {filepath.name}: {file_hash[:16]}...")
+    try:
+        file_hash = compute_file_hash(filepath)
+        security_logger.info(f"Verificación - {filepath.name}: {file_hash[:16]}...")
+    except Exception:
+        security_logger.exception("Error calculando hash de archivo")
+        return False
     return True
+
+
+def find_latest_db() -> Optional[Path]:
+    processed_dir = ROOT / "data" / "processed"
+    if not processed_dir.exists():
+        return None
+    candidates = list(processed_dir.glob("airline_passenger_satisfaction*.db"))
+    if not candidates:
+        return None
+    return max(candidates, key=lambda p: p.stat().st_mtime)
 
 @st.cache_data(show_spinner=False, ttl=3600)
 def load_data() -> Optional[pd.DataFrame]:
@@ -81,14 +200,25 @@ def load_data() -> Optional[pd.DataFrame]:
     Busca la base en rutas comunes para funcionar en local y Docker.
     """
     try:
-        possible_paths = [
-            Path("data/processed/airline_passenger_satisfaction.db"),
-            Path(__file__).parents[1] / "data" / "processed" / "airline_passenger_satisfaction.db",
-            Path(__file__).parents[2] / "data" / "processed" / "airline_passenger_satisfaction.db",
-            Path.cwd() / "data" / "processed" / "airline_passenger_satisfaction.db",
-        ]
+        # Look for any database files in data/processed that match the project DB name
+        processed_dir = ROOT / "data" / "processed"
+        candidates = []
+        if processed_dir.exists():
+            candidates = list(processed_dir.glob("airline_passenger_satisfaction*.db"))
 
-        db_path = next((p for p in possible_paths if p.exists()), None)
+        # Fallback to previous locations if processed_dir not present or no matches
+        if not candidates:
+            possible_paths = [
+                ROOT / "data" / "processed" / "airline_passenger_satisfaction.db",
+                Path("data") / "processed" / "airline_passenger_satisfaction.db",
+                Path.cwd() / "data" / "processed" / "airline_passenger_satisfaction.db",
+            ]
+            candidates = [p for p in possible_paths if p.exists()]
+
+        # Choose the most recently modified candidate if multiple exist
+        db_path = None
+        if candidates:
+            db_path = max(candidates, key=lambda p: p.stat().st_mtime)
         if db_path is None:
             st.error("❌ Base de datos no encontrada en las ubicaciones esperadas")
             st.info("Se intentaron las siguientes rutas:")
@@ -132,14 +262,17 @@ def load_data() -> Optional[pd.DataFrame]:
         return df
 
     except sqlite3.Error as e:
+        # Log full traceback for easier debugging
         st.error(f"❌ Error de base de datos: {str(e)}")
-        logger.error(f"Database error: {str(e)}")
-        security_logger.error(f"Error de base de datos: {str(e)}")
+        logger.exception("Database error while loading data")
+        security_logger.exception("Error de base de datos al cargar datos")
         return None
     except Exception as e:
+        # Catch-all: include traceback and exception type to avoid opaque messages like '1'
+        tb = traceback.format_exc()
         st.error(f"❌ Error inesperado al cargar datos: {str(e)}")
-        logger.error(f"Unexpected error loading data: {str(e)}")
-        security_logger.error(f"Error inesperado al cargar datos: {str(e)}")
+        logger.exception("Unexpected error loading data")
+        security_logger.error(f"Error inesperado al cargar datos: {repr(e)}\n{tb}")
         return None
 
 
@@ -171,24 +304,109 @@ def main():
     # Sidebar para navegación
     st.sidebar.image("/Users/aroamateogomez/Desktop/BootcampIA/Proyecto 6/project-ai-clasificacion_G2/images/logo empresa.png", width=150)
     st.sidebar.title("Navegación")
-    app_mode = st.sidebar.selectbox(
-        "Selecciona una sección",
-        ["Dashboard Principal", "Modelos Base de ML"]
-    )
 
-    # Cargar datos una sola vez de forma segura
+    # Load data early (used by the dashboard)
     df = load_data()
 
-    # Validar datos antes de proceder
+    # Validate
     if not validate_data(df):
         st.error("❌ No se pudieron cargar los datos necesarios. Verifica la base de datos.")
         return
 
-    # Navegación entre módulos
-    if app_mode == "Dashboard Principal":
+    # Tab-like header buttons (main area)
+    st.markdown("---")
+    if "active_tab" not in st.session_state:
+        st.session_state["active_tab"] = "dashboard"
+
+    t1, t2, t3 = st.columns([1, 1, 1])
+    with t1:
+        if st.button("✈️ Airline Passenger Satisfaction Analysis", key="tab_dashboard"):
+            st.session_state["active_tab"] = "dashboard"
+    with t2:
+        if st.button("Generador de datos sintéticos", key="tab_generator"):
+            st.session_state["active_tab"] = "generator"
+    with t3:
+        if st.button("Modelos Avanzados", key="tab3"):
+            st.session_state["active_tab"] = "tab3"
+
+    st.markdown("---")
+
+    # Render content based on the active tab
+    active = st.session_state.get("active_tab", "dashboard")
+
+    if active == "dashboard":
         show_dashboard(df)
-    elif app_mode == "Modelos Base de ML":
-        show_models()
+    elif active == "tab3":
+        st.header("Tab 3 — En desarrollo")
+        st.info("Espacio reservado para trabajo futuro")
+
+    # No generator note in the sidebar by design
+
+    # Generator tab page: show button and run immediately when clicked
+    if active == "generator":
+        st.header("Generador de datos sintéticos")
+        if env_mode != 'development':
+            st.info("El generador solo está disponible en modo development")
+        else:
+            script_rel = ROOT / "data" / "processed" / "Creator_data.py"
+            if st.button("Generar/Actualizar BD (Creator_data)"):
+                st.info("Iniciando generador — los logs aparecerán abajo en tiempo real")
+                log_placeholder = st.empty()
+                log_lines = []
+
+                def on_line(line: str):
+                    log_lines.append(line)
+                    log_placeholder.code("\n".join(log_lines), language='')
+
+                result = run_creator_script_stream(script_rel, on_line=on_line, timeout=1800)
+
+                rc = result.get("returncode")
+                if rc is not None:
+                    if rc == 0:
+                        st.success(f"Script ejecutado correctamente en {result['duration_seconds']:.1f}s")
+                    else:
+                        st.error(f"Script devolvió código {rc}")
+
+                    try:
+                        st.cache_data.clear()
+                    except Exception:
+                        try:
+                            st.cache_clear()
+                        except Exception:
+                            pass
+
+                    st.info("Generador terminado — revisa la salida arriba.")
+
+                latest = find_latest_db()
+                if latest:
+                    st.write(f"Intentando cargar: {latest}")
+                    try:
+                        try:
+                            st.cache_data.clear()
+                        except Exception:
+                            try:
+                                st.cache_clear()
+                            except Exception:
+                                pass
+                        new_df = load_data()
+                        if new_df is not None:
+                            st.subheader(f"Vista previa de los datos generados — {latest.name}")
+                            st.write(f"Ruta: {latest}")
+                            try:
+                                conn = sqlite3.connect(str(latest))
+                                cur = conn.cursor()
+                                cur.execute("SELECT COUNT(*) FROM airline_passenger_satisfaction")
+                                total = cur.fetchone()[0]
+                                conn.close()
+                                st.write(f"Filas en la tabla: {total}")
+                            except Exception:
+                                pass
+                            st.dataframe(new_df.head(200))
+                        else:
+                            st.warning("No se pudieron cargar los datos recién generados. Revisa la salida del script.")
+                    except Exception as e:
+                        security_logger.exception("Error cargando DB especificada")
+                        st.error(f"Error cargando {latest}: {e}")
 
 
 if __name__ == "__main__":
