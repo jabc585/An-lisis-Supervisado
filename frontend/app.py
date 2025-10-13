@@ -71,24 +71,18 @@ def run_creator_script(script_path: Path, timeout: int = 600) -> dict:
     security_logger.info(f"Ejecutando script: {' '.join(cmd_list)}")
     start = time.time()
     try:
-        # Ensure subprocess uses UTF-8 for stdout/stderr to avoid encoding errors on Windows
         env = os.environ.copy()
-        env.update({"PYTHONIOENCODING": "utf-8"})
-        # Force decoding with utf-8 and replace errors to avoid UnicodeDecodeError
+        env["PYTHONIOENCODING"] = "utf-8"
         proc = subprocess.run(
             cmd_list,
             capture_output=True,
             text=True,
-            encoding="utf-8",
-            errors="replace",
             timeout=timeout,
             env=env,
         )
+        stdout = proc.stdout or ""
+        stderr = proc.stderr or ""
         duration = time.time() - start
-        security_logger.info(f"Script finalizado con código {proc.returncode} en {duration:.1f}s")
-        # Ensure stdout/stderr are strings (not None) to avoid callers slicing None
-        stdout = proc.stdout if proc.stdout is not None else ""
-        stderr = proc.stderr if proc.stderr is not None else ""
         return {
             "returncode": proc.returncode,
             "stdout": stdout,
@@ -96,79 +90,82 @@ def run_creator_script(script_path: Path, timeout: int = 600) -> dict:
             "duration_seconds": duration,
         }
     except subprocess.TimeoutExpired as e:
-        duration = time.time() - start
         security_logger.error(f"Timeout ejecutando script: {e}")
-        return {"returncode": -1, "stdout": e.stdout or "", "stderr": str(e), "duration_seconds": duration}
+        return {
+            "returncode": -1,
+            "stdout": getattr(e, 'stdout', '') or '',
+            "stderr": getattr(e, 'stderr', str(e)) or '',
+            "duration_seconds": time.time() - start,
+        }
+    except Exception as e:
+        security_logger.exception("Error ejecutando script externo")
+        return {
+            "returncode": None,
+            "stdout": "",
+            "stderr": str(e),
+            "duration_seconds": time.time() - start,
+        }
 
 
-def run_creator_script_stream(script_path: Path, on_line=None, timeout: int = None) -> dict:
-    """Run a script and stream its stdout/stderr line-by-line.
+def run_creator_script_stream(script_path: Path, on_line=None, timeout: Optional[int] = None) -> dict:
+    """Ejecuta un script Python y stream de su salida línea a línea llamando on_line(line).
 
-    on_line: callable(line: str) -> None called for every output line.
-    Returns same dict as run_creator_script but streaming lines via callback.
+    Devuelve dict similar a run_creator_script al finalizar.
     """
     validated = validate_path(script_path, ROOT)
     if not validated.exists():
         raise FileNotFoundError(f"Script no encontrado: {validated}")
 
     cmd_list = [sys.executable, str(validated)]
-    security_logger.info(f"Streaming script: {' '.join(cmd_list)}")
     env = os.environ.copy()
-    env.update({"PYTHONIOENCODING": "utf-8"})
-
+    env["PYTHONIOENCODING"] = "utf-8"
     start = time.time()
-    # Use Popen to read lines as they arrive
-    proc = Popen(cmd_list, stdout=PIPE, stderr=STDOUT, bufsize=1, text=True, env=env)
-    collected = []
     try:
-        # Iterate over lines as they come
-        for raw_line in proc.stdout:
-            if raw_line is None:
-                continue
-            line = raw_line.rstrip("\n")
-            collected.append(line)
-            if on_line:
-                try:
-                    on_line(line)
-                except Exception:
-                    security_logger.exception("on_line callback raised")
-
-        proc.wait(timeout=timeout)
-    except Exception as e:
-        # If something goes wrong, try to terminate
+        proc = Popen(cmd_list, stdout=PIPE, stderr=STDOUT, env=env, text=True, bufsize=1)
+        aggregated = []
         try:
-            proc.kill()
-        except Exception:
-            pass
+            # Read lines as they come
+            for line in proc.stdout:
+                if line is None:
+                    continue
+                cleaned = line.rstrip('\n')
+                aggregated.append(cleaned)
+                if on_line:
+                    try:
+                        on_line(cleaned)
+                    except Exception:
+                        security_logger.exception("Error en callback on_line")
+            proc.wait()
+        finally:
+            try:
+                proc.stdout.close()
+            except Exception:
+                pass
+
         duration = time.time() - start
-        security_logger.error(f"Error streaming script: {e}")
-        return {"returncode": getattr(proc, 'returncode', -1), "stdout": "\n".join(collected), "stderr": str(e), "duration_seconds": duration}
+        return {
+            "returncode": proc.returncode,
+            "stdout": "\n".join(aggregated),
+            "stderr": "",
+            "duration_seconds": duration,
+        }
+    except Exception as e:
+        security_logger.exception("Error ejecutando script en streaming")
+        return {
+            "returncode": None,
+            "stdout": "\n".join(aggregated) if 'aggregated' in locals() else "",
+            "stderr": str(e),
+            "duration_seconds": time.time() - start,
+        }
 
-    duration = time.time() - start
-    return {"returncode": proc.returncode, "stdout": "\n".join(collected), "stderr": "", "duration_seconds": duration}
-
-
-def find_latest_db() -> Optional[Path]:
-    """Return the most recently modified airline_passenger_satisfaction*.db in data/processed or None."""
-    processed_dir = ROOT / "data" / "processed"
-    if not processed_dir.exists():
-        return None
-    candidates = list(processed_dir.glob("airline_passenger_satisfaction*.db"))
-    if not candidates:
-        return None
-    return max(candidates, key=lambda p: p.stat().st_mtime)
 
 def compute_file_hash(filepath: Path) -> str:
-    """Calcula hash SHA256 para verificación de integridad"""
-    sha256_hash = hashlib.sha256()
-    try:
-        with open(filepath, "rb") as f:
-            for byte_block in iter(lambda: f.read(4096), b""):
-                sha256_hash.update(byte_block)
-        return sha256_hash.hexdigest()
-    except Exception as e:
-        security_logger.error(f"Error calculando hash: {e}")
-        return ""
+    h = hashlib.sha256()
+    with open(filepath, 'rb') as f:
+        for chunk in iter(lambda: f.read(8192), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
 
 def verify_file_integrity(filepath: Path) -> bool:
     """Verifica existencia y permisos de archivo"""
@@ -178,9 +175,23 @@ def verify_file_integrity(filepath: Path) -> bool:
     if not os.access(filepath, os.R_OK):
         security_logger.error(f"Sin permisos de lectura: {filepath}")
         return False
-    file_hash = compute_file_hash(filepath)
-    security_logger.info(f"Verificación - {filepath.name}: {file_hash[:16]}...")
+    try:
+        file_hash = compute_file_hash(filepath)
+        security_logger.info(f"Verificación - {filepath.name}: {file_hash[:16]}...")
+    except Exception:
+        security_logger.exception("Error calculando hash de archivo")
+        return False
     return True
+
+
+def find_latest_db() -> Optional[Path]:
+    processed_dir = ROOT / "data" / "processed"
+    if not processed_dir.exists():
+        return None
+    candidates = list(processed_dir.glob("airline_passenger_satisfaction*.db"))
+    if not candidates:
+        return None
+    return max(candidates, key=lambda p: p.stat().st_mtime)
 
 @st.cache_data(show_spinner=False, ttl=3600)
 def load_data() -> Optional[pd.DataFrame]:
@@ -290,134 +301,112 @@ def main():
     # Título principal
     #st.title("✈️ Airline Passenger Satisfaction Analysis")
 
-    # Sidebar para navegación
+    # Sidebar para navegación (mantiene la imagen)
     st.sidebar.image("https://cdn-icons-png.flaticon.com/512/829/829445.png", width=80)
     st.sidebar.title("Navegación")
-    app_mode = st.sidebar.selectbox(
-        "Selecciona una sección",
-        ["Dashboard Principal", "Modelos Base de ML"]
-    )
 
-    # Cargar datos una sola vez de forma segura
+    # Load data early (used by the dashboard)
     df = load_data()
 
-    # Validar datos antes de proceder
+    # Validate
     if not validate_data(df):
         st.error("❌ No se pudieron cargar los datos necesarios. Verifica la base de datos.")
         return
 
-    # Navegación entre módulos
-    if app_mode == "Dashboard Principal":
+    # Tab-like header buttons (main area)
+    st.markdown("---")
+    if "active_tab" not in st.session_state:
+        st.session_state["active_tab"] = "dashboard"
+
+    t1, t2, t3 = st.columns([1, 1, 1])
+    with t1:
+        if st.button("✈️ Airline Passenger Satisfaction Analysis", key="tab_dashboard"):
+            st.session_state["active_tab"] = "dashboard"
+    with t2:
+        if st.button("Generador de datos sintéticos", key="tab_generator"):
+            st.session_state["active_tab"] = "generator"
+    with t3:
+        if st.button("Tab 3 (work in progress)", key="tab3"):
+            st.session_state["active_tab"] = "tab3"
+
+    st.markdown("---")
+
+    # Render content based on the active tab
+    active = st.session_state.get("active_tab", "dashboard")
+
+    if active == "dashboard":
         show_dashboard(df)
-    elif app_mode == "Modelos Base de ML":
-        show_models()
+    elif active == "tab3":
+        st.header("Tab 3 — En desarrollo")
+        st.info("Espacio reservado para trabajo futuro")
 
-    # Botón para generar/actualizar datos sintéticos usando data/processed/Creator_data.py
-    if env_mode == 'development':
-        st.sidebar.markdown("---")
-        st.sidebar.subheader("Generador de datos sintéticos")
-        creator_button = st.sidebar.button("Generar/Actualizar BD (Creator_data)")
-        if creator_button:
-            # Use session state to show a confirmation UI on the next rerun.
-            st.session_state.setdefault("creator_pending", True)
+    # No generator note in the sidebar by design
 
-        # If a pending confirmation exists, show the confirmation UI.
-        if st.session_state.get("creator_pending"):
-            st.warning("Vas a ejecutar el generador de datos. Esto puede sobrescribir o añadir registros a la base de datos. ¿Deseas continuar?")
-            col1, col2 = st.columns([1, 1])
-            with col1:
-                if st.button("Confirmar ejecución", key="confirm_creator"):
-                    # clear pending flag immediately to avoid duplicate runs on rerun
-                    st.session_state["creator_pending"] = False
-                    # Use project ROOT so we reference the repository-level data/processed
-                    script_rel = ROOT / "data" / "processed" / "Creator_data.py"
+    # Generator tab page: show button and run immediately when clicked
+    if active == "generator":
+        st.header("Generador de datos sintéticos")
+        if env_mode != 'development':
+            st.info("El generador solo está disponible en modo development")
+        else:
+            script_rel = ROOT / "data" / "processed" / "Creator_data.py"
+            if st.button("Generar/Actualizar BD (Creator_data)"):
+                st.info("Iniciando generador — los logs aparecerán abajo en tiempo real")
+                log_placeholder = st.empty()
+                log_lines = []
+
+                def on_line(line: str):
+                    log_lines.append(line)
+                    log_placeholder.code("\n".join(log_lines), language='')
+
+                result = run_creator_script_stream(script_rel, on_line=on_line, timeout=1800)
+
+                rc = result.get("returncode")
+                if rc is not None:
+                    if rc == 0:
+                        st.success(f"Script ejecutado correctamente en {result['duration_seconds']:.1f}s")
+                    else:
+                        st.error(f"Script devolvió código {rc}")
+
                     try:
-                        st.info("Iniciando generador — los logs aparecerán abajo en tiempo real")
-                        log_placeholder = st.empty()
-                        # Use a simple textarea-like display (markdown with code block)
-                        log_lines = []
-
-                        def on_line(line: str):
-                            log_lines.append(line)
-                            # update the placeholder with a code block for readability
-                            log_placeholder.code("\n".join(log_lines), language='')
-
-                        # Run streaming process (this will block the request, but Streamlit will show updates)
-                        result = run_creator_script_stream(script_rel, on_line=on_line, timeout=1800)
-
-                        # Final notification: show only when we have a definitive return code
-                        rc = result.get("returncode")
-                        if rc is not None:
-                            if rc == 0:
-                                st.success(f"Script ejecutado correctamente en {result['duration_seconds']:.1f}s")
-                            else:
-                                st.error(f"Script devolvió código {rc}")
-
-                            # Forzar recarga de cachés para que load_data vea la nueva BD
-                            try:
-                                st.cache_data.clear()
-                            except Exception:
-                                try:
-                                    st.cache_clear()
-                                except Exception:
-                                    pass
-
-                            st.info("Generador terminado — revisa la salida arriba.")
-
-                        # Try to load and display the newly created/updated DB (pick the latest matching file)
+                        st.cache_data.clear()
+                    except Exception:
                         try:
-                            st.info("Cargando datos generados...")
-                            latest = find_latest_db()
-                            if latest is None:
-                                st.warning("No se encontró ningún archivo de base de datos en data/processed.")
-                            else:
-                                st.write(f"Intentando cargar: {latest}")
-                                try:
-                                    # Clear the cache and call load_data to force reload
-                                    try:
-                                        st.cache_data.clear()
-                                    except Exception:
-                                        try:
-                                            st.cache_clear()
-                                        except Exception:
-                                            pass
+                            st.cache_clear()
+                        except Exception:
+                            pass
 
-                                    new_df = load_data()
-                                    if new_df is not None:
-                                        st.subheader(f"Vista previa de los datos generados — {latest.name}")
-                                        st.write(f"Ruta: {latest}")
-                                        st.write(f"Última modificación: {latest.stat().st_mtime}")
-                                        # show counts
-                                        try:
-                                            import sqlite3
-                                            conn = sqlite3.connect(str(latest))
-                                            cur = conn.cursor()
-                                            cur.execute("SELECT COUNT(*) FROM airline_passenger_satisfaction")
-                                            total = cur.fetchone()[0]
-                                            conn.close()
-                                            st.write(f"Filas en la tabla: {total}")
-                                        except Exception:
-                                            pass
-                                        st.dataframe(new_df.head(200))
-                                    else:
-                                        st.warning("No se pudieron cargar los datos recién generados. Revisa la salida del script.")
-                                except Exception as e:
-                                    security_logger.exception("Error cargando DB especificada")
-                                    st.error(f"Error cargando {latest}: {e}")
-                        except Exception as e:
-                            security_logger.exception("Error al localizar o cargar la BD después de generar")
-                            st.error(f"Error cargando datos generados: {e}")
+                    st.info("Generador terminado — revisa la salida arriba.")
 
+                latest = find_latest_db()
+                if latest:
+                    st.write(f"Intentando cargar: {latest}")
+                    try:
+                        try:
+                            st.cache_data.clear()
+                        except Exception:
+                            try:
+                                st.cache_clear()
+                            except Exception:
+                                pass
+                        new_df = load_data()
+                        if new_df is not None:
+                            st.subheader(f"Vista previa de los datos generados — {latest.name}")
+                            st.write(f"Ruta: {latest}")
+                            try:
+                                conn = sqlite3.connect(str(latest))
+                                cur = conn.cursor()
+                                cur.execute("SELECT COUNT(*) FROM airline_passenger_satisfaction")
+                                total = cur.fetchone()[0]
+                                conn.close()
+                                st.write(f"Filas en la tabla: {total}")
+                            except Exception:
+                                pass
+                            st.dataframe(new_df.head(200))
+                        else:
+                            st.warning("No se pudieron cargar los datos recién generados. Revisa la salida del script.")
                     except Exception as e:
-                        security_logger.exception("Error al ejecutar Creator_data.py en modo streaming")
-                        st.error(f"Error ejecutando script: {e}")
-            with col2:
-                if st.button("Cancelar", key="cancel_creator"):
-                    st.session_state["creator_pending"] = False
-                    st.info("Ejecución cancelada por el usuario.")
-    else:
-        # No mostrar el botón en producción
-        st.sidebar.info("Generador de datos (solo disponible en modo development)")
+                        security_logger.exception("Error cargando DB especificada")
+                        st.error(f"Error cargando {latest}: {e}")
 
 
 if __name__ == "__main__":
