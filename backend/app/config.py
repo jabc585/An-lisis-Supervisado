@@ -23,9 +23,18 @@ class Settings:
         "xgboost_base": MODELS_DIR / "xgboost_model_base.pkl",
     }
     
-    # Configuración del servidor
-    HOST: str = os.getenv("HOST", "0.0.0.0")
-    PORT: int = int(os.getenv("PORT", "8000"))
+    # Configuración del servidor (propiedades dinámicas para reflejar variables de entorno actuales)
+    @property
+    def HOST(self) -> str:
+        return os.getenv("HOST", "0.0.0.0")
+
+    @property
+    def PORT(self) -> int:
+        try:
+            return int(os.getenv("PORT", "8000"))
+        except ValueError:
+            # Si el valor de PORT es inválido, usar 8000 por defecto
+            return 8000
     
     # Listas de features por defecto (vacías). Ajustar según el pipeline entrenado.
     NUMERIC_FEATURES: list[str] = []
