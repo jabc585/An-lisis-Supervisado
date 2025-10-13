@@ -44,7 +44,7 @@ Este proyecto implementa un sistema de <strong>clasificación</strong> que permi
 
 - [Repositorio en GitHub]([https://github.com/Factoria-F5-madrid/project-ai-clasificacion_G2]) 
 - [Dataset Original]([https://drive.google.com/file/d/1oKFnhKBtO_-eEYenjplsVJAzbcAOYspq/view?pli=1])
-- [Organización a través del método KanBan] ([https://github.com/orgs/Factoria-F5-madrid/projects/40])
+- [Organización a través del método KanBan] (https://github.com/orgs/Factoria-F5-madrid/projects/40)
 
 ---
 
