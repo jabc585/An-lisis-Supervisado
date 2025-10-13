@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import logging
 from typing import Optional
+from streamlit_autorefresh import st_autorefresh
 
 # Asegurar que 'frontend/modules' esté importable
 sys.path.append(str(Path(__file__).resolve().parent))
@@ -12,6 +13,7 @@ sys.path.append(str(Path(__file__).resolve().parent))
 from modules.utils import validate_data as _validate_data
 from modules.dashboard import show_dashboard as _show_dashboard
 from modules.models import show_models as _show_models
+from modules import radar_chart, violin_chart
 
 # Configuración única de página
 st.set_page_config(
@@ -90,6 +92,28 @@ def show_models():
     _show_models()
 
 
+# Carga CSV de comparación de modelos para Radar/Violín
+REQUIRED_MODEL_COLS = {"Models", "AUC", "Accuracy", "Precision", "Recall", "F1-Score"}
+
+@st.cache_data(show_spinner=False, ttl=60)
+def _load_models_csv(path: str = "models/model_comparison_results_base.csv") -> Optional[pd.DataFrame]:
+    try:
+        try:
+            df = pd.read_csv(path)
+        except Exception:
+            df = pd.read_csv(path, sep=";")
+    except Exception as e:
+        st.error(f"❌ No se pudo leer el CSV de modelos en {path}: {e}")
+        return None
+    
+    missing = REQUIRED_MODEL_COLS.difference(set(df.columns))
+    if missing:
+        st.error("❌ El CSV de modelos debe contener las columnas: " + ", ".join(sorted(REQUIRED_MODEL_COLS)))
+        st.info("Faltan: " + ", ".join(sorted(missing)))
+        return None
+    
+    return df
+
 def main():
     """Aplicación principal que controla la navegación y módulos"""
     # Título principal
@@ -102,6 +126,42 @@ def main():
         "Selecciona una sección",
         ["Dashboard Principal", "Modelos Base de ML"]
     )
+    
+    # Controles globales: autorefresco y recarga
+    auto_refresh = st.sidebar.checkbox("Autorefrescar cada 60s", value=False, help="Vuelve a ejecutar la app automáticamente")
+    if auto_refresh:
+        st_autorefresh(interval=60_000, key="auto_refresh")
+
+    col1, col2 = st.sidebar.columns(2)
+    if col1.button("Recargar datos", help="Limpia caché y recarga"):
+        load_data.clear()
+        _load_models_csv.clear()
+        st.rerun()
+        
+    # Flujo por sección
+    if app_mode in ["Dashboard Principal", "Modelos Base de ML"]:
+        # Cargar y validar datos de la base SQLite
+        df = load_data()
+        if not validate_data(df):
+            st.error("❌ No se pudieron cargar los datos necesarios. Verifica la base de datos.")
+            return
+
+        if app_mode == "Dashboard Principal":
+            show_dashboard(df)
+        elif app_mode == "Modelos Base de ML":
+            show_models()
+
+    elif app_mode == "Gráfico Radar":
+        cmp_df = _load_models_csv()
+        if cmp_df is None:
+            return
+        radar_chart.render(cmp_df, key_prefix="radar_")
+
+    elif app_mode == "Gráfico Violín":
+        cmp_df = _load_models_csv()
+        if cmp_df is None:
+            return
+        violin_chart.render(cmp_df, key_prefix="violin_")
 
     # Cargar datos una sola vez de forma segura
     df = load_data()
