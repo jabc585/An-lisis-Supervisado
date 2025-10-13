@@ -28,4 +28,5 @@ venv/
 
 # Logs de seguridad
 pipeline_security.log
-*.log
+*.logmodels/DT/decision_tree_optimized.pkl models/DT/preprocessing_info.pkl models/KN/knn_model_optimo.pkl models/NB/categorical_imputer.pkl models/NB/label_encoder.pkl models/NB/numerical_imputer.pkl models/NB/optimized_gaussian_nb_model.pkl models/NB/scaler.pkl models/RF/random_forest_optimized.pkl models/XGBoost/best_xgboost_model.pkl models/XGBoost/preprocessor.pkl
+models/decision_tree_model_base.pkl models/gradient_boosting_model_base.pkl models/knn_model_base.pkl models/logistic_regression_model_base.pkl models/naive_bayes_model_base.pkl models/random_forest_model_base.pkl models/xgboost_model_base.pkl
