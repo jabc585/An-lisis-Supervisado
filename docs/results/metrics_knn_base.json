@@ -1,0 +1,36 @@
+{
+    "model_name": "KNN_Base",
+    "timestamp": "2025-10-13 14:51:23",
+    "accuracy": 0.9229,
+    "precision": 0.9344,
+    "recall": 0.8841,
+    "f1_score": 0.9085,
+    "auc_score": 0.9667,
+    "classification_report": {
+        "0": {
+            "precision": 0.9148519696598972,
+            "recall": 0.952530570652174,
+            "f1-score": 0.9333111453176353,
+            "support": 23552.0
+        },
+        "1": {
+            "precision": 0.9343896713615023,
+            "recall": 0.8840644086618545,
+            "f1-score": 0.9085306704707561,
+            "support": 18010.0
+        },
+        "accuracy": 0.922862229921563,
+        "macro avg": {
+            "precision": 0.9246208205106998,
+            "recall": 0.9182974896570142,
+            "f1-score": 0.9209209078941957,
+            "support": 41562.0
+        },
+        "weighted avg": {
+            "precision": 0.9233182130467869,
+            "recall": 0.922862229921563,
+            "f1-score": 0.922573058796479,
+            "support": 41562.0
+        }
+    }
+}
