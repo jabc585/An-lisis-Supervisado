@@ -326,7 +326,7 @@ def main():
         if st.button("Generador de datos sintéticos", key="tab_generator"):
             st.session_state["active_tab"] = "generator"
     with t3:
-        if st.button("Tab 3 (work in progress)", key="tab3"):
+        if st.button("Modelos Avanzados", key="tab3"):
             st.session_state["active_tab"] = "tab3"
 
     st.markdown("---")
