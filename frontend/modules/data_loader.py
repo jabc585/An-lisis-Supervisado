@@ -2,137 +2,134 @@ import streamlit as st
 import pandas as pd
 import sqlite3
 from pathlib import Path
+from typing import Optional, List
 import logging
-from typing import Optional
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Definir base del proyecto una sola vez
-PROJECT_ROOT = Path(__file__).parents[2]  # Desde frontend/modules/ sube 2 niveles
-
-@st.cache_data(show_spinner=False, ttl=3600)
-def load_data() -> Optional[pd.DataFrame]:
-    """Carga datos de forma segura desde SQLite"""
-    try:
-        # Ruta optimizada y simplificada
-        db_path = PROJECT_ROOT / "data" / "processed" / "airline_passenger_satisfaction.db"
-        
-        if not db_path.exists():
-            st.error(f"❌ Base de datos no encontrada en: {db_path}")
-            # Fallback para desarrollo local
-            db_path = Path.cwd() / "data" / "processed" / "airline_passenger_satisfaction.db"
-            if not db_path.exists():
-                st.info("💡 Tip: Verifica que la base de datos esté en data/processed/")
-                return None
-        
-        # Conexión y validación
-        with sqlite3.connect(str(db_path)) as conn:
-            cursor = conn.cursor()
-            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='airline_passenger_satisfaction'")
-            
-            if not cursor.fetchone():
-                st.error("❌ Tabla 'airline_passenger_satisfaction' no existe")
-                return None
-            
-            df = pd.read_sql_query("SELECT * FROM airline_passenger_satisfaction", conn)
-        
-        if df.empty:
-            st.warning("⚠️ La tabla no contiene datos")
-            return None
-        
-        logger.info(f"✅ Datos cargados: {len(df)} registros desde {db_path}")
-        return df
-        
-    except sqlite3.Error as e:
-        st.error(f"❌ Error de base de datos: {str(e)}")
-        logger.error(f"Database error: {str(e)}")
-        return None
-    except Exception as e:
-        st.error(f"❌ Error inesperado: {str(e)}")
-        logger.error(f"Unexpected error: {str(e)}")
-        return None
-
-
-@st.cache_data(show_spinner=False, ttl=3600)
-def load_model_results() -> Optional[pd.DataFrame]:
-    """Carga resultados de modelos"""
-    try:
-        results_path = PROJECT_ROOT / "models" / "model_comparison_results_base.csv"
-        
-        if not results_path.exists():
-            # Fallback
-            results_path = Path.cwd() / "models" / "model_comparison_results_base.csv"
-            if not results_path.exists():
-                st.warning("📊 Resultados de modelos no disponibles aún")
-                return None
-        
-        results_df = pd.read_csv(results_path)
-        
-        # Validar estructura
-        required_columns = ['Model', 'Accuracy', 'AUC', 'F1-Score']
-        if not all(col in results_df.columns for col in required_columns):
-            st.error("❌ Formato de resultados incorrecto")
-            return None
-        
-        logger.info(f"✅ Resultados cargados desde {results_path}")
-        return results_df
-        
-    except Exception as e:
-        st.error(f"❌ Error cargando resultados: {str(e)}")
-        logger.error(f"Error loading model results: {str(e)}")
-        return None
-
-
-def get_plot_path(plot_name: str) -> Optional[Path]:
-    """Encuentra ruta para archivos de gráficos"""
-    plot_path = PROJECT_ROOT / "docs" / "plots" / plot_name
+class DataLoader:
+    """Cargador de datos optimizado con caching inteligente"""
     
-    if plot_path.exists():
-        return plot_path
+    def __init__(self):
+        self.project_root = Path(__file__).parents[2]
+        self.db_patterns = [
+            "airline_passenger_satisfaction*.db",
+            "satisfaction_*.db"
+        ]
     
-    # Fallback
-    plot_path = Path.cwd() / "docs" / "plots" / plot_name
-    return plot_path if plot_path.exists() else None
-
-
-def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
-    """Preprocesamiento seguro y robusto de datos"""
-    try:
+    def _discover_databases(self) -> List[Path]:
+        """Descubre automáticamente bases de datos disponibles"""
+        databases = []
+        search_paths = [
+            self.project_root / "data" / "processed",
+            Path.cwd() / "data" / "processed",
+            Path("data") / "processed"
+        ]
+        
+        for base_path in search_paths:
+            if base_path.exists():
+                for pattern in self.db_patterns:
+                    databases.extend(base_path.glob(pattern))
+        
+        return sorted(databases, key=lambda p: p.stat().st_mtime, reverse=True)
+    
+    @st.cache_data(show_spinner="🔄 Cargando datos...", ttl=3600)
+    def load_data(_self) -> Optional[pd.DataFrame]:
+        """Carga datos con múltiples estrategias de fallback"""
+        try:
+            databases = _self._discover_databases()
+            
+            if not databases:
+                st.error("❌ No se encontraron bases de datos")
+                return None
+            
+            # Usar la BD más reciente
+            latest_db = databases[0]
+            st.info(f"📁 Usando: {latest_db.name}")
+            
+            with sqlite3.connect(str(latest_db)) as conn:
+                # Validar estructura mínima
+                tables = pd.read_sql_query(
+                    "SELECT name FROM sqlite_master WHERE type='table'", conn
+                )
+                
+                if 'airline_passenger_satisfaction' not in tables['name'].values:
+                    st.error("❌ Tabla principal no encontrada")
+                    return None
+                
+                df = pd.read_sql_query("SELECT * FROM airline_passenger_satisfaction", conn)
+            
+            if df.empty:
+                st.warning("⚠️ Base de datos vacía")
+                return None
+            
+            logger.info(f"✅ Datos cargados: {len(df):,} registros")
+            return _self.preprocess_data(df)
+            
+        except Exception as e:
+            logger.error(f"Error carga datos: {e}")
+            st.error(f"❌ Error crítico: {str(e)}")
+            return None
+    
+    def preprocess_data(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Preprocesamiento optimizado en lote"""
         df_processed = df.copy()
         
-        # Normalizar nombres de columnas
-        column_mapping = {
+        # Normalización de columnas
+        column_aliases = {
             'Departure_Delay': 'Departure_Delay_in_Minutes',
-            'Arrival_Delay': 'Arrival_Delay_in_Minutes'
+            'Arrival_Delay': 'Arrival_Delay_in_Minutes',
+            'satisfaction': 'Satisfaction'
         }
         
-        for old_col, new_col in column_mapping.items():
-            if old_col in df_processed.columns and new_col not in df_processed.columns:
-                df_processed[new_col] = df_processed[old_col]
+        for alias, standard in column_aliases.items():
+            if alias in df_processed.columns and standard not in df_processed.columns:
+                df_processed[standard] = df_processed[alias]
         
-        # Calcular Overall_Rating si no existe
+        # Calcular rating global si no existe
         if 'Overall_Rating' not in df_processed.columns:
-            rating_columns = [
-                'Inflight_wifi_service', 'Departure_Arrival_time_convenient',
-                'Ease_of_Online_booking', 'Gate_location', 'Food_and_drink',
-                'Online_boarding', 'Seat_comfort', 'Inflight_entertainment',
-                'On_board_service', 'Leg_room_service', 'Baggage_handling',
-                'Checkin_service', 'Inflight_service',
-            ]
-            
-            available_cols = [col for col in rating_columns if col in df_processed.columns]
-            
-            if available_cols:
-                numeric_data = df_processed[available_cols].apply(pd.to_numeric, errors='coerce')
-                df_processed['Overall_Rating'] = numeric_data.mean(axis=1)
+            rating_features = self._extract_rating_features(df_processed)
+            if rating_features:
+                numeric_ratings = df_processed[rating_features].apply(pd.to_numeric, errors='coerce')
+                df_processed['Overall_Rating'] = numeric_ratings.mean(axis=1).round(2)
         
-        # Normalizar satisfacción
-        if 'Satisfaction' in df_processed.columns:
-            df_processed['Satisfaction'] = df_processed['Satisfaction'].astype(str).str.lower()
+        # Optimizar tipos de datos
+        df_processed = self._optimize_dtypes(df_processed)
         
         return df_processed
+    
+    def _extract_rating_features(self, df: pd.DataFrame) -> List[str]:
+        """Extrae características de rating automáticamente"""
+        rating_keywords = ['service', 'rating', 'quality', 'satisfaction', 'score']
+        return [
+            col for col in df.columns 
+            if any(keyword in col.lower() for keyword in rating_keywords)
+            and col != 'Satisfaction'
+        ]
+    
+    def _optimize_dtypes(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Optimiza tipos de datos para reducir memoria"""
+        for col in df.columns:
+            if df[col].dtype == 'object':
+                # Convertir a categoría si tiene pocos valores únicos
+                if df[col].nunique() / len(df) < 0.5:
+                    df[col] = df[col].astype('category')
+            elif 'int' in str(df[col].dtype):
+                # Downcast integers
+                df[col] = pd.to_numeric(df[col], downcast='integer')
+            elif 'float' in str(df[col].dtype):
+                # Downcast floats
+                df[col] = pd.to_numeric(df[col], downcast='float')
         
-    except Exception as e:
-        logger.error(f"Error en preprocesamiento: {str(e)}")
         return df
+
+# Instancia global para reutilización
+data_loader = DataLoader()
+
+# Funciones de interfaz compatibles
+@st.cache_data(show_spinner=False, ttl=3600)
+def load_data() -> Optional[pd.DataFrame]:
+    return data_loader.load_data()
+
+def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
+    return data_loader.preprocess_data(df)
