@@ -169,7 +169,7 @@ def main():
     #st.title("✈️ Airline Passenger Satisfaction Analysis")
 
     # Sidebar para navegación
-    st.sidebar.image("https://cdn-icons-png.flaticon.com/512/829/829445.png", width=80)
+    st.sidebar.image("/Users/aroamateogomez/Desktop/BootcampIA/Proyecto 6/project-ai-clasificacion_G2/images/logo empresa.png", width=150)
     st.sidebar.title("Navegación")
     app_mode = st.sidebar.selectbox(
         "Selecciona una sección",

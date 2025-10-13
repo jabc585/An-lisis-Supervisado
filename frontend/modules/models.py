@@ -118,10 +118,9 @@ def show_model_visualizations():
     st.subheader("📈 Métricas de Evaluación")
     
     plot_type = st.radio(
-        "Selecciona el tipo de gráfica:",
-        ["Curvas ROC", "Matrices de Confusión", "Comparación General"],
-        horizontal=True
-    )
+    "Selecciona el tipo de gráfica:",
+    ["Curvas ROC", "Matrices de Confusión", "Comparación General", "Radar y Violín"],
+    horizontal=True)
     
     model_files = {
         "Logistic Regression": "logistic_regression",
@@ -137,6 +136,8 @@ def show_model_visualizations():
         show_roc_curves(model_files)
     elif plot_type == "Matrices de Confusión":
         show_confusion_matrices(model_files)
+    elif plot_type == "Radar y Violín":
+        show_radar_and_violin_charts()    
     else:
         show_general_comparison()
 
@@ -246,3 +247,60 @@ def show_general_comparison():
     
     **Recomendación**: Empezar con modelos simples e ir incrementando complejidad según necesidad.
     """)
+
+    def show_radar_and_violin_charts():
+        """Muestra gráficos de radar y violín comparando modelos base."""
+    st.markdown("### 🕸️ Radar y 🎻 Violín - Comparación de Modelos")
+
+    try:
+        # Cargar métricas desde el mismo origen que load_model_results()
+        from modules.data_loader import load_model_results
+        df = load_model_results()
+
+        if df is None or df.empty:
+            st.warning("⚠️ No se encontraron resultados de modelos.")
+            return
+
+        # Validar columnas esperadas
+        expected_cols = {'Model', 'Accuracy', 'Precision', 'Recall', 'F1-Score'}
+        if not expected_cols.issubset(df.columns):
+            st.error(f"❌ El DataFrame no tiene las columnas esperadas: {expected_cols}")
+            return
+
+        # Normalizar métricas (por si vienen como enteros)
+        metrics = ['Accuracy', 'Precision', 'Recall', 'F1-Score']
+        df[metrics] = df[metrics].astype(float)
+
+        # ---- GRÁFICO DE VIOLÍN ----
+        st.subheader("🎻 Distribución de Métricas (Gráfico de Violín)")
+        df_melted = df.melt(id_vars='Model', var_name='Metric', value_name='Value')
+
+        fig, ax = plt.subplots(figsize=(8, 4))
+        sns.violinplot(
+            data=df_melted, x='Metric', y='Value', hue='Model',
+            split=True, inner='quartile', ax=ax
+        )
+        ax.set_title('Comparación de Métricas entre Modelos')
+        ax.set_ylim(0, 1)
+        st.pyplot(fig)
+
+        # ---- GRÁFICOS DE RADAR ----
+        st.subheader("🕸️ Gráficos de Radar por Modelo")
+
+        for model_name in df['Model']:
+            model_data = df.loc[df['Model'] == model_name, metrics].values.flatten().tolist()
+            values = model_data + model_data[:1]
+            angles = np.linspace(0, 2 * np.pi, len(metrics), endpoint=False).tolist()
+            angles += angles[:1]
+
+            fig, ax = plt.subplots(figsize=(5, 5), subplot_kw=dict(polar=True))
+            ax.plot(angles, values, linewidth=2, linestyle='solid', label=model_name)
+            ax.fill(angles, values, alpha=0.25)
+            ax.set_thetagrids(np.degrees(angles[:-1]), metrics)
+            ax.set_ylim(0, 1)
+            ax.set_title(model_name, y=1.1)
+            ax.legend(loc='upper right', bbox_to_anchor=(1.2, 1.1))
+            st.pyplot(fig)
+
+    except Exception as e:
+        st.error(f"❌ Error generando gráficos: {str(e)}")
