@@ -59,9 +59,6 @@ Este proyecto implementa un sistema de <strong>clasificación</strong> que permi
 
 ## 🧠 Arquitectura y Servicios 
 
-<p align="center">
-  <img src="images/architecture.png" alt="Diagrama de Arquitectura" width="700px"/>
-</p>
 
 - **Preprocesamiento:** Pipeline de limpieza y transformación de datos
 - **Modelado:** Múltiples algoritmos de clasificación (Naive Bayes, Random Forest, KNN y Decission Tree)
