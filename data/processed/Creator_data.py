@@ -11,12 +11,6 @@ import sys
 
 warnings.filterwarnings('ignore')
 
-# Asegurar salida UTF-8 en Windows para evitar UnicodeEncodeError con emojis
-try:
-    sys.stdout.reconfigure(encoding='utf-8')
-    sys.stderr.reconfigure(encoding='utf-8')
-except Exception:
-    pass
 
 # Configuración profesional de visualización
 PALETTE = ['#005f73', '#0a9396', '#94d2bd', '#e9d8a6', '#ee9b00', '#ca6702']
