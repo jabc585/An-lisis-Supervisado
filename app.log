@@ -195,3 +195,7 @@ def load_data(_self, ...):
 2025-10-14 01:29:33,964 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
 2025-10-14 01:31:13,114 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
 2025-10-14 01:31:22,883 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 08:28:16,137 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 08:28:33,689 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 08:46:10,615 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 08:50:43,495 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db

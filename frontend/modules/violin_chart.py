@@ -1,102 +1,353 @@
 import pandas as pd
-import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
-import seaborn as sns
-import matplotlib.pyplot as plt
+import numpy as np
+
 
 def _build_violin_chart(
     df: pd.DataFrame,
     y_col: str,
     x_col: str | None = None,
     color_col: str | None = None,
-    show_points: bool = True,
-    show_box:  bool = True,
+    show_points: bool = False,
+    show_box: bool = True,
     orientation: str = "v",
+    split_by: str | None = None,
+    show_mean: bool = True,
+    show_median: bool = True,
 ):
-    fig = px.violin(
-        df,
-        y=y_col if orientation == "v" else None,
-        x=x_col if orientation == "v" else y_col,
-        color=color_col,
-        points="all" if show_points else False,
-        box=show_box,
-    )
+    """
+    Construye un gráfico de violín avanzado con estadísticas descriptivas
+    """
+    # Configuración de colores profesionales para aerolíneas
+    color_map = {
+        'satisfied': '#0a9396',
+        'neutral or dissatisfied': '#ee9b00',
+        'Business': '#005f73',
+        'Eco': '#94d2bd',
+        'Eco Plus': '#e9d8a6',
+        'Male': '#457b9d',
+        'Female': '#e63946',
+        'Loyal Customer': '#2a9d8f',
+        'disloyal Customer': '#f4a261',
+        'Business travel': '#264653',
+        'Personal Travel': '#e76f51'
+    }
+    
+    fig = go.Figure()
+    
+    # Preparar datos según configuración
+    if x_col and color_col and split_by:
+        # Caso complejo: x, color y split
+        groups = df.groupby([x_col, color_col])
+    elif x_col and color_col:
+        # x y color
+        groups = df.groupby([x_col, color_col])
+    elif x_col:
+        # solo x
+        groups = df.groupby(x_col)
+    else:
+        # sin agrupación
+        groups = [(None, df)]
+    
+    # Generar violines
+    for name, group_df in groups:
+        if isinstance(name, tuple):
+            legend_name = f"{name[0]} - {name[1]}" if len(name) > 1 else str(name[0])
+            group_name = name[0] if x_col else None
+            color_name = name[1] if len(name) > 1 else name[0]
+        else:
+            legend_name = str(name) if name else "Todos"
+            group_name = name
+            color_name = name
+        
+        # Obtener color
+        trace_color = color_map.get(color_name, '#0a9396')
+        
+        # Calcular estadísticas
+        data_values = group_df[y_col].dropna()
+        if len(data_values) == 0:
+            continue
+            
+        mean_val = data_values.mean()
+        median_val = data_values.median()
+        q1 = data_values.quantile(0.25)
+        q3 = data_values.quantile(0.75)
+        
+        # Crear violín
+        if orientation == "v":
+            fig.add_trace(go.Violin(
+                y=data_values,
+                x=[group_name] * len(data_values) if group_name else None,
+                name=legend_name,
+                box_visible=show_box,
+                meanline_visible=show_mean,
+                points='all' if show_points else False,
+                pointpos=-0.5 if show_points else 0,
+                jitter=0.3 if show_points else 0,
+                scalemode='width',
+                width=0.6,
+                line_color=trace_color,
+                fillcolor=trace_color,
+                opacity=0.7,
+                hoveron="violins+points" if show_points else "violins",
+                hovertemplate=(
+                    f"<b>{legend_name}</b><br>"
+                    f"{y_col}: %{{y:.2f}}<br>"
+                    f"Media: {mean_val:.2f}<br>"
+                    f"Mediana: {median_val:.2f}<br>"
+                    f"Q1: {q1:.2f} | Q3: {q3:.2f}<br>"
+                    "<extra></extra>"
+                )
+            ))
+        else:
+            fig.add_trace(go.Violin(
+                x=data_values,
+                y=[group_name] * len(data_values) if group_name else None,
+                name=legend_name,
+                box_visible=show_box,
+                meanline_visible=show_mean,
+                points='all' if show_points else False,
+                pointpos=-0.5 if show_points else 0,
+                jitter=0.3 if show_points else 0,
+                scalemode='width',
+                width=0.6,
+                line_color=trace_color,
+                fillcolor=trace_color,
+                opacity=0.7,
+                orientation='h',
+                hoveron="violins+points" if show_points else "violins",
+                hovertemplate=(
+                    f"<b>{legend_name}</b><br>"
+                    f"{y_col}: %{{x:.2f}}<br>"
+                    f"Media: {mean_val:.2f}<br>"
+                    f"Mediana: {median_val:.2f}<br>"
+                    f"Q1: {q1:.2f} | Q3: {q3:.2f}<br>"
+                    "<extra></extra>"
+                )
+            ))
+    
+    # Diseño profesional
     fig.update_layout(
-        margin=dict(l=10, r=10, t=40, b=40),
-        template="plotly"
+        title=dict(
+            text=f"Distribución de {y_col}" + (f" por {x_col}" if x_col else ""),
+            x=0.5,
+            xanchor='center',
+            font=dict(size=20, color='#1e3a5f')
+        ),
+        xaxis_title=x_col if orientation == "v" else y_col,
+        yaxis_title=y_col if orientation == "v" else x_col,
+        template="plotly_white",
+        hovermode='closest',
+        showlegend=True if color_col else False,
+        legend=dict(
+            orientation="v",
+            yanchor="top",
+            y=0.99,
+            xanchor="right",
+            x=0.99,
+            bgcolor="rgba(255,255,255,0.8)",
+            bordercolor="#1e3a5f",
+            borderwidth=1
+        ),
+        font=dict(size=12, family="Arial, sans-serif"),
+        plot_bgcolor='rgba(248,249,250,0.8)',
+        margin=dict(l=80, r=80, t=100, b=80),
+        height=600
     )
+    
+    # Grid sutil
+    fig.update_xaxes(showgrid=True, gridwidth=1, gridcolor='rgba(200,200,200,0.3)')
+    fig.update_yaxes(showgrid=True, gridwidth=1, gridcolor='rgba(200,200,200,0.3)')
+    
     return fig
+
 
 def render(df: pd.DataFrame, key_prefix: str = "violin_") -> None:
     """
-    Renderiza los controles en la barra lateral y el gráfico de violín en el área principal.
-    Pasa un DataFrame ya cargado (idealmente desde app.py)
+    Renderiza controles mejorados y gráfico de violín optimizado para datos de aerolíneas
     """
-    st.subheader("Gráfico de Violín")
+    st.subheader("📊 Análisis de Distribución con Gráfico de Violín")
     
+    # Identificar columnas numéricas y categóricas
     numeric_cols = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]
-    categorical_col = [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
+    categorical_cols = [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
+    
+    # Columnas sugeridas específicas para el dataset
+    service_cols = [c for c in numeric_cols if 'service' in c.lower() or 
+                   'wifi' in c.lower() or 'food' in c.lower() or 
+                   'comfort' in c.lower() or 'entertainment' in c.lower() or
+                   'boarding' in c.lower() or 'cleanliness' in c.lower() or
+                   'baggage' in c.lower() or 'checkin' in c.lower()]
+    
+    delay_cols = [c for c in numeric_cols if 'delay' in c.lower()]
+    other_numeric = [c for c in numeric_cols if c not in service_cols and c not in delay_cols]
+
+    # Fallbacks robustos para evitar selectores vacíos
+    # Si alguna categoría está vacía, usar numeric_cols como respaldo
+    if not service_cols:
+        service_cols = numeric_cols[:]
+    if not delay_cols:
+        delay_cols = numeric_cols[:]
+    if not other_numeric:
+        other_numeric = numeric_cols[:]
     
     with st.sidebar:
-        st.header("Parámetros del Violín")
-        if not numeric_cols:
-            st.error("Mo hay columnas numéricas en el dataset.")
-            return
-        y_col = st.selectbox("Variable numérica (Y)", options=numeric_cols, key=f"{key_prefix}y")
-        x_col = st.selectbox("Eje X (categórico, opcional)", options=["(Ninguno)"] + categorical_col, index=0, key=f"{key_prefix}x")
-        color_col = st.selectbox("Color (categórico, opcional)", options=["(Ninguno)"] + categorical_col, index=0, key=f"{key_prefix}color")
-        show_points = st.checkbox("Mostrar puntos individuales", value=False, key=f"{key_prefix}points")
-        show_box = st.checkbox("Mostrar caja (box) dentro del violín", value=True, key=f"{key_prefix}box")
-        orientation_choice = st.radio("Orientación", options=["Vertical", "Horizontal"], horizontal=True, key=f"{key_prefix}orient")
-        orientation = "v" if orientation_choice == "Vertical" else "h"
-        use_matplotlib = st.checkbox("Usar estilo Seaborn/Matplotlib", value=True, help="Gráfico tipo seaborn.violinplot con hue y split si aplica", key=f"{key_prefix}mpl")
+        st.header("⚙️ Configuración del Violín")
         
+        if not numeric_cols:
+            st.error("No hay columnas numéricas en el dataset.")
+            return
+        
+        # Sección de variable principal
+        st.markdown("### 🎯 Variable a Analizar")
+        
+        # Selector con categorías
+        col_category = st.radio(
+            "Tipo de variable:",
+            ["Servicios de Calificación", "Retrasos", "Otras Variables"],
+            key=f"{key_prefix}cat"
+        )
+        
+        options_map = {
+            "Servicios de Calificación": service_cols,
+            "Retrasos": delay_cols,
+            "Otras Variables": other_numeric,
+        }
+        candidates = options_map.get(col_category, numeric_cols)
+        if not candidates:
+            candidates = numeric_cols
+        y_col = st.selectbox("Variable numérica (Y)", options=candidates, key=f"{key_prefix}y")
+        
+        st.markdown("---")
+        st.markdown("### 🎨 Agrupación y Segmentación")
+        
+        # Variables de agrupación
+        x_options = ["(Ninguno)"] + (categorical_cols if categorical_cols else [])
+        x_col = st.selectbox(
+            "Eje X (agrupación primaria)",
+            options=x_options,
+            index=0,
+            key=f"{key_prefix}x",
+            help="Agrupa los violines en el eje X"
+        )
+        
+        color_options = ["(Ninguno)"] + (categorical_cols if categorical_cols else [])
+        color_col = st.selectbox(
+            "Color (agrupación secundaria)",
+            options=color_options,
+            index=0,
+            key=f"{key_prefix}color",
+            help="Divide cada grupo por color"
+        )
+        
+        st.markdown("---")
+        st.markdown("### 🎛️ Opciones de Visualización")
+        
+        col1, col2 = st.columns(2)
+        with col1:
+            show_points = st.checkbox("Puntos", value=False, key=f"{key_prefix}points")
+            show_mean = st.checkbox("Media", value=True, key=f"{key_prefix}mean")
+        with col2:
+            show_box = st.checkbox("Caja", value=True, key=f"{key_prefix}box")
+            show_median = st.checkbox("Mediana", value=True, key=f"{key_prefix}median")
+        
+        orientation_choice = st.radio(
+            "Orientación",
+            options=["Vertical", "Horizontal"],
+            horizontal=True,
+            key=f"{key_prefix}orient"
+        )
+        orientation = "v" if orientation_choice == "Vertical" else "h"
+        
+        st.markdown("---")
+        st.markdown("### 📊 Estadísticas Rápidas")
+        
+        # Mostrar estadísticas descriptivas
+        if y_col:
+            data_clean = df[y_col].dropna()
+            if len(data_clean) > 0:
+                st.metric("Media", f"{data_clean.mean():.2f}")
+                col_a, col_b = st.columns(2)
+                with col_a:
+                    st.metric("Mediana", f"{data_clean.median():.2f}")
+                with col_b:
+                    st.metric("Desv. Est.", f"{data_clean.std():.2f}")
+                
+                col_c, col_d = st.columns(2)
+                with col_c:
+                    st.metric("Mínimo", f"{data_clean.min():.2f}")
+                with col_d:
+                    st.metric("Máximo", f"{data_clean.max():.2f}")
+    
+    # Área principal: gráfico
     try:
-        if use_matplotlib:
-            # Estilo Seaborn, similar al ejemplo solicitado
-            plt.figure(figsize=(8, 5))
-            plot_df = df.copy()
-            x_sel = None if x_col == "(Ninguno)" else x_col
-            hue_sel = None if color_col == "(Ninguno)" else color_col
-            split_ok = False
-            if hue_sel and x_sel:
-                # split=True solo si hue tiene exactamente 2 categorías
-                try:
-                    n_unique = plot_df[hue_sel].nunique(dropna=True)
-                    split_ok = (n_unique == 2)
-                except Exception:
-                    split_ok = False
-            # Orientación
-            orient = 'v' if orientation == 'v' else 'h'
-            sns.violinplot(
-                data=plot_df,
-                x=x_sel if orient == 'v' else None,
-                y=y_col if orient == 'v' else None,
-                hue=hue_sel,
-                split=split_ok,
-                orient=orient,
-                inner='box' if show_box else 'quartile',
-                cut=0
+        # Filtrar datos nulos
+        df_clean = df.dropna(subset=[y_col])
+        
+        if len(df_clean) == 0:
+            st.warning(f"No hay datos válidos para la variable '{y_col}'")
+            return
+        
+        # Generar gráfico
+        fig = _build_violin_chart(
+            df=df_clean,
+            y_col=y_col,
+            x_col=None if x_col == "(Ninguno)" else x_col,
+            color_col=None if color_col == "(Ninguno)" else color_col,
+            show_points=show_points,
+            show_box=show_box,
+            orientation=orientation,
+            show_mean=show_mean,
+            show_median=show_median
+        )
+        
+        st.plotly_chart(fig, use_container_width=True)
+        
+        # Insights automáticos
+        st.markdown("---")
+        st.markdown("### 💡 Insights Automáticos")
+        
+        col1, col2, col3 = st.columns(3)
+        
+        with col1:
+            skewness = df_clean[y_col].skew()
+            st.metric(
+                "Asimetría",
+                f"{skewness:.2f}",
+                help="Positivo: cola derecha | Negativo: cola izquierda"
             )
-            if orient == 'v':
-                plt.title(f"Distribución de {y_col}" + (f" por {x_sel}" if x_sel else "") + (f" y {hue_sel}" if hue_sel else ""))
-                plt.xlabel(x_sel if x_sel else "")
-                plt.ylabel(y_col)
-            else:
-                plt.title(f"Distribución de {y_col}" + (f" por {x_sel}" if x_sel else "") + (f" y {hue_sel}" if hue_sel else ""))
-                plt.xlabel(y_col)
-                plt.ylabel(x_sel if x_sel else "")
-            plt.tight_layout()
-            st.pyplot(plt.gcf(), clear_figure=True)
+        
+        with col2:
+            cv = (df_clean[y_col].std() / df_clean[y_col].mean()) * 100
+            st.metric(
+                "Coef. Variación",
+                f"{cv:.1f}%",
+                help="Medida de dispersión relativa"
+            )
+        
+        with col3:
+            missing_pct = (df[y_col].isna().sum() / len(df)) * 100
+            st.metric(
+                "Datos Faltantes",
+                f"{missing_pct:.1f}%",
+                help="Porcentaje de valores nulos"
+            )
+        
+        # Interpretación inteligente
+        st.markdown("#### 🔍 Interpretación")
+        
+        if abs(skewness) < 0.5:
+            dist_type = "simétrica (distribución normal aproximada)"
+        elif skewness > 0:
+            dist_type = "asimétrica positiva (cola larga hacia valores altos)"
         else:
-            fig = _build_violin_chart(
-                df=df,
-                y_col=y_col,
-                x_col=None if x_col == "(Ninguno)" else x_col,
-                color_col=None if color_col == "(Ninguno)" else color_col,
-                show_points=show_points,
-                orientation=orientation,
-            )
-            st.plotly_chart(fig, use_container_width=True)
+            dist_type = "asimétrica negativa (cola larga hacia valores bajos)"
+        
+        st.info(f"La distribución de **{y_col}** es **{dist_type}**. "
+                f"La variabilidad es {'alta' if cv > 30 else 'moderada' if cv > 15 else 'baja'} "
+                f"(CV = {cv:.1f}%).")
+        
     except Exception as e:
-        st.error(f"No se pudo generar el violín: {e}")
+        st.error(f"Error al generar el gráfico de violín: {e}")
+        st.exception(e)
