@@ -189,23 +189,26 @@ security_logger.info(f"Hash de la base de datos: {db_hash[:32]}...")
 
 ### Variables de Entorno (.env)
 ```bash
-# Modo de operación
-ENV=development  # o production
+# Modo de ejecución
+ENV=production   # o development
 
-# Red (validado contra whitelist)
+# Red y puertos
 HOST=127.0.0.1
 PORT=8000
+API_PORT=8000
 UI_PORT=8501
+EDA_PORT=8888
 
-# CORS (solo producción)
+# CORS (origins permitidos para UI local)
 ALLOWED_ORIGINS=http://localhost:8501,http://127.0.0.1:8501
 
-# Timeouts
+# Límites de seguridad
 MAX_NOTEBOOK_EXECUTION_TIME=300
 MAX_SCRIPT_EXECUTION_TIME=180
 
 # Logging
 LOG_LEVEL=INFO
+ENABLE_SECURITY_LOGS=true
 ```
 
 ---
@@ -256,7 +259,7 @@ grep "Conexión" pipeline_security.log
 
 ### 3. Ejecutar Pipeline Completo
 ```bash
-python run_pipeline.py
+docker-compose --profile full up --build
 ```
 
 **Observar:**

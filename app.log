@@ -1,0 +1,231 @@
+2025-10-14 00:36:10,357 - ERROR - Error crítico en main: Cannot hash argument 'self' (of type `__main__.DataManager`) in 'load_data'.
+
+To address this, you can tell Streamlit not to hash this argument by adding a
+leading underscore to the argument's name in the function signature:
+
+```
+@st.cache_data
+def load_data(_self, ...):
+    ...
+```
+            
+Traceback (most recent call last):
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 646, in _to_bytes
+    reduce_data = obj.__reduce__()
+                  ^^^^^^^^^^^^^^^^
+  File "C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.11_3.11.2544.0_x64__qbz5n2kfra8p0\Lib\copyreg.py", line 76, in _reduce_ex
+    raise TypeError(f"cannot pickle {cls.__name__!r} object")
+TypeError: cannot pickle 'function' object
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\cache_utils.py", line 467, in _make_value_key
+    update_hash(
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 170, in update_hash
+    ch.update(hasher, val)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 346, in update
+    b = self.to_bytes(obj)
+        ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 328, in to_bytes
+    b = b"%s:%s" % (tname, self._to_bytes(obj))
+                           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 651, in _to_bytes
+    self.update(h, item)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 346, in update
+    b = self.to_bytes(obj)
+        ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 328, in to_bytes
+    b = b"%s:%s" % (tname, self._to_bytes(obj))
+                           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 648, in _to_bytes
+    raise UnhashableTypeError() from ex
+streamlit.runtime.caching.cache_errors.UnhashableTypeError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\frontend\app.py", line 253, in main
+    nav_manager.sections[selected_section](data_manager)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\frontend\app.py", line 211, in show_dashboard
+    df = data_manager.load_data()
+         ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\cache_utils.py", line 183, in __call__
+    return self._cached_func(self._instance, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\cache_utils.py", line 227, in __call__
+    return self._get_or_create_cached_value(args, kwargs, spinner_message)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\cache_utils.py", line 242, in _get_or_create_cached_value
+    value_key = _make_value_key(
+                ^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\cache_utils.py", line 475, in _make_value_key
+    raise UnhashableParamError(cache_type, func, arg_name, arg_value, exc)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\cache_utils.py", line 467, in _make_value_key
+    update_hash(
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 170, in update_hash
+    ch.update(hasher, val)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 346, in update
+    b = self.to_bytes(obj)
+        ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 328, in to_bytes
+    b = b"%s:%s" % (tname, self._to_bytes(obj))
+                           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 651, in _to_bytes
+    self.update(h, item)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 346, in update
+    b = self.to_bytes(obj)
+        ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 328, in to_bytes
+    b = b"%s:%s" % (tname, self._to_bytes(obj))
+                           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 648, in _to_bytes
+    raise UnhashableTypeError() from ex
+streamlit.runtime.caching.cache_errors.UnhashableParamError: Cannot hash argument 'self' (of type `__main__.DataManager`) in 'load_data'.
+
+To address this, you can tell Streamlit not to hash this argument by adding a
+leading underscore to the argument's name in the function signature:
+
+```
+@st.cache_data
+def load_data(_self, ...):
+    ...
+```
+            
+2025-10-14 00:36:51,448 - ERROR - Error crítico en main: Cannot hash argument 'self' (of type `__main__.DataManager`) in 'load_data'.
+
+To address this, you can tell Streamlit not to hash this argument by adding a
+leading underscore to the argument's name in the function signature:
+
+```
+@st.cache_data
+def load_data(_self, ...):
+    ...
+```
+            
+Traceback (most recent call last):
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 646, in _to_bytes
+    reduce_data = obj.__reduce__()
+                  ^^^^^^^^^^^^^^^^
+  File "C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.11_3.11.2544.0_x64__qbz5n2kfra8p0\Lib\copyreg.py", line 76, in _reduce_ex
+    raise TypeError(f"cannot pickle {cls.__name__!r} object")
+TypeError: cannot pickle 'function' object
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\cache_utils.py", line 467, in _make_value_key
+    update_hash(
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 170, in update_hash
+    ch.update(hasher, val)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 346, in update
+    b = self.to_bytes(obj)
+        ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 328, in to_bytes
+    b = b"%s:%s" % (tname, self._to_bytes(obj))
+                           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 651, in _to_bytes
+    self.update(h, item)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 346, in update
+    b = self.to_bytes(obj)
+        ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 328, in to_bytes
+    b = b"%s:%s" % (tname, self._to_bytes(obj))
+                           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 648, in _to_bytes
+    raise UnhashableTypeError() from ex
+streamlit.runtime.caching.cache_errors.UnhashableTypeError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\frontend\app.py", line 253, in main
+    nav_manager.sections[selected_section](data_manager)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\frontend\app.py", line 211, in show_dashboard
+    df = data_manager.load_data()
+         ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\cache_utils.py", line 183, in __call__
+    return self._cached_func(self._instance, *args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\cache_utils.py", line 227, in __call__
+    return self._get_or_create_cached_value(args, kwargs, spinner_message)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\cache_utils.py", line 242, in _get_or_create_cached_value
+    value_key = _make_value_key(
+                ^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\cache_utils.py", line 475, in _make_value_key
+    raise UnhashableParamError(cache_type, func, arg_name, arg_value, exc)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\cache_utils.py", line 467, in _make_value_key
+    update_hash(
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 170, in update_hash
+    ch.update(hasher, val)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 346, in update
+    b = self.to_bytes(obj)
+        ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 328, in to_bytes
+    b = b"%s:%s" % (tname, self._to_bytes(obj))
+                           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 651, in _to_bytes
+    self.update(h, item)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 346, in update
+    b = self.to_bytes(obj)
+        ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 328, in to_bytes
+    b = b"%s:%s" % (tname, self._to_bytes(obj))
+                           ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\venv\Lib\site-packages\streamlit\runtime\caching\hashing.py", line 648, in _to_bytes
+    raise UnhashableTypeError() from ex
+streamlit.runtime.caching.cache_errors.UnhashableParamError: Cannot hash argument 'self' (of type `__main__.DataManager`) in 'load_data'.
+
+To address this, you can tell Streamlit not to hash this argument by adding a
+leading underscore to the argument's name in the function signature:
+
+```
+@st.cache_data
+def load_data(_self, ...):
+    ...
+```
+            
+2025-10-14 00:38:45,839 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 00:53:14,204 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 00:55:57,132 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 01:08:40,424 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 01:15:48,593 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 01:24:03,952 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 01:29:33,964 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 01:31:13,114 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 01:31:22,883 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 08:28:16,137 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 08:28:33,689 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 08:46:10,615 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 08:50:43,495 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 09:10:32,276 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 09:12:02,375 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 09:24:57,135 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 09:31:47,932 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 09:38:37,580 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 09:38:46,188 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 09:39:13,954 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 09:41:04,258 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 09:44:00,731 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 09:50:45,698 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 09:50:58,053 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 09:51:13,129 - ERROR - Error crítico en main: module 'modules.radar_chart' has no attribute 'render'
+Traceback (most recent call last):
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\frontend\app.py", line 373, in main
+    nav_manager.sections[selected_section](data_manager)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\frontend\app.py", line 342, in show_radar
+    radar_chart.render(cmp_df, key_prefix="radar_")
+    ^^^^^^^^^^^^^^^^^^
+AttributeError: module 'modules.radar_chart' has no attribute 'render'
+2025-10-14 09:51:39,924 - ERROR - Error crítico en main: module 'modules.radar_chart' has no attribute 'render'
+Traceback (most recent call last):
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\frontend\app.py", line 373, in main
+    nav_manager.sections[selected_section](data_manager)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\frontend\app.py", line 342, in show_radar
+    radar_chart.render(cmp_df, key_prefix="radar_")
+    ^^^^^^^^^^^^^^^^^^
+AttributeError: module 'modules.radar_chart' has no attribute 'render'
+2025-10-14 09:54:56,144 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 09:55:10,218 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 09:59:28,077 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db

@@ -98,6 +98,11 @@ class BatchPredictionInput(BaseModel):
 
 class ModelSwitchInput(BaseModel):
     model_name: str
+    
+    # Allow fields starting with 'model_' without triggering protected namespace warning (Pydantic v2)
+    model_config = {
+        "protected_namespaces": ()
+    }
 
 def get_db_connection():
     """Conectar a la base de datos SQLite con validación de seguridad"""

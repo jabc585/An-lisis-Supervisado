@@ -180,8 +180,16 @@ def run_etl_notebook():
             output_path=output_path,
             parameters={},
             kernel_name="python3",
-            execution_timeout=MAX_NOTEBOOK_TIMEOUT,
-            timeout=MAX_NOTEBOOK_TIMEOUT
+            engine_name=None,
+            request_save_on_cell_execute=True,
+            prepare_only=False,
+            progress_bar=True,
+            log_output=False,
+            cwd=None,
+            startup_timeout=None,
+            report_mode=False,
+            autosave_cell_every=30,
+            engine_kwargs={'timeout': MAX_NOTEBOOK_TIMEOUT}
         )
         print("[ETL] ✓ Notebook ejecutado exitosamente")
         security_logger.info("Notebook ejecutado correctamente")

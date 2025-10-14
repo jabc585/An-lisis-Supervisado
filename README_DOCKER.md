@@ -16,11 +16,11 @@
    16→Ejecuta ETL + Backend API + Frontend UI todo en un solo comando:
    17→
    18→```bash
-   19→# Construir y ejecutar
-    20→docker-compose --profile full up --build
+   19→# Construir y ejecutar (incluye ETL + API + UI)
+   20→docker-compose --profile full up --build
    21→
    22→# O en modo detached (background)
-    23→docker-compose --profile full up -d --build
+   23→docker-compose --profile full up -d --build
    24→```
    25→
    26→Accede a:
@@ -60,7 +60,7 @@
     45→### Perfil: Pipeline Completo (profile: full)
     46→
     47→```bash
-    48→docker-compose --profile full up
+    48→docker-compose --profile full up --build
     49→```
     50→
     51→Ejecuta en orden:
@@ -75,10 +75,17 @@ Ejecuta solo el procesamiento de datos (ETL notebook + SQL creator).
 ### Perfil: Solo Backend API
 
 ```bash
-docker-compose --profile api up api
+# API depende de ETL. O bien ejecuta ambos perfiles:
+docker-compose --profile api --profile etl up api
+
+# O ejecuta el pipeline completo:
+docker-compose --profile full up api
 ```
 
-Inicia solo el servidor FastAPI (requiere que ETL se haya ejecutado previamente).
+Inicia solo el servidor FastAPI. Si los datos no existen aún, ejecuta ETL primero:
+```bash
+docker-compose --profile etl run --rm etl
+```
 
 ### Perfil: Solo Frontend UI
 
@@ -154,11 +161,12 @@ docker-compose logs -f ui
 ### Reconstruir Imagen
 
 ```bash
-# Forzar rebuild sin caché
+# Forzar rebuild sin caché (útil tras cambios en requirements.txt)
 docker-compose build --no-cache
 
 # Rebuild de servicio específico
 docker-compose build api
+docker-compose build ui
 ```
 
 ### Ejecutar Comandos Dentro del Contenedor
@@ -169,6 +177,12 @@ docker-compose exec pipeline bash
 
 # Ejecutar comando específico
 docker-compose exec pipeline python -c "import pandas as pd; print(pd.__version__)"
+
+# Verificar instalación de plotly en API o UI
+docker-compose --profile api --profile etl run --rm api \
+  python -c "import plotly,sys; print('plotly', plotly.__version__, 'python', sys.version)"
+docker-compose run --rm ui \
+  python -c "import plotly,sys; print('plotly', plotly.__version__, 'python', sys.version)"
 ```
 
 ### Limpiar Todo
@@ -216,8 +230,8 @@ docker-compose --profile eda up eda
 # 1. Asegurar que los datos existen
 docker-compose --profile etl run --rm etl
 
-# 2. Iniciar solo API
-docker-compose --profile api up api
+# 2. Iniciar API (incluye perfil etl si api depende de etl)
+docker-compose --profile api --profile etl up api
 
 # 3. Probar en http://localhost:8000/docs
 ```
@@ -262,6 +276,12 @@ docker-compose build --no-cache
 
 # Verificar que requirements se instalaron
 docker-compose run --rm pipeline pip list
+
+# Verificar módulos críticos en API/UI
+docker-compose --profile api --profile etl run --rm api \
+  python -c "import plotly,fastapi,streamlit,pandas,numpy,sklearn,xgboost; print('OK')"
+docker-compose run --rm ui \
+  python -c "import plotly,streamlit; print('OK')"
 ```
 
 ### Error: "Permission denied"
@@ -280,6 +300,9 @@ docker-compose run --user $(id -u):$(id -g) pipeline
 # Asegúrate de que los volúmenes están montados correctamente
 docker-compose down -v
 docker-compose up --build
+
+# Si cambiaste requirements.txt, usa rebuild sin caché
+docker-compose build --no-cache && docker-compose up
 ```
 
 ## 📦 Estructura de Volúmenes

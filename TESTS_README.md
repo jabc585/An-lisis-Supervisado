@@ -22,15 +22,14 @@ Hemos creado **3 tipos de tests** usando pytest y unittest.mock para cubrir todo
 - Prueba todos los endpoints con FastAPI TestClient
 - Incluye tests de seguridad y rendimiento
 
-## 🚀 Cómo Ejecutar los Tests
+## Cómo Ejecutar los Tests
 
 ### Prerequisitos
 ```bash
-# Instalar pytest si no está instalado
-pip install pytest pytest-asyncio
-
-# O desde requirements.txt (si lo añades)
+# Recomendado: ejecutar desde la raíz del repo con Python 3.11
 pip install -r requirements.txt
+
+# requirements.txt ya incluye pytest, pytest-asyncio, pytest-cov, httpx, etc.
 ```
 
 ### Ejecutar Tests Individuales
@@ -46,6 +45,11 @@ pytest backend/tests/test_endpoint_connections.py -v
 pytest backend/tests/test_web_functionality.py -v
 ```
 
+Alternativa con Docker Compose (si prefieres entorno aislado):
+```bash
+docker-compose run --rm pipeline pytest -q backend/tests/test_web_functionality.py
+```
+
 ### Ejecutar Todos los Tests
 ```bash
 # Todos los tests del backend
@@ -56,6 +60,11 @@ pytest -v
 
 # Con coverage (si tienes pytest-cov instalado)
 pytest backend/tests/ --cov=backend --cov-report=html
+```
+
+Con Docker Compose:
+```bash
+docker-compose run --rm pipeline pytest -q backend/tests/
 ```
 
 ### Ejecutar por Categorías
@@ -70,19 +79,19 @@ pytest -k "endpoint" -v
 pytest -k "web" -v
 ```
 
-## 📊 Resultados Esperados
+## Resultados Esperados
 
-### ✅ Tests que SIEMPRE deben pasar:
+### Tests que SIEMPRE deben pasar:
 - **Variables**: Configuración básica está definida
 - **Endpoints Mock**: Simulaciones funcionan correctamente
 - **Web Basic**: Endpoints básicos responden (/, /health, /docs)
 
-### ⚠️ Tests que pueden fallar (y es normal):
+### Tests que pueden fallar (y es normal):
 - **Predicciones**: Si no hay modelos ML cargados
 - **Base de datos**: Si no existe el archivo de BD
 - **Modelos específicos**: Si faltan archivos .pkl
 
-## 🔍 Interpretación de Resultados
+## Interpretación de Resultados
 
 ### Resultado Típico Exitoso:
 ```
@@ -95,20 +104,20 @@ backend/tests/test_config_variables.py::TestConfigVariables::test_path_variables
 
 ### Fallos Comunes y Soluciones:
 
-#### ❌ "Import could not be resolved"
+#### "Import could not be resolved"
 ```bash
-# Solución: Instalar dependencias
-pip install pytest fastapi
+# Solución: Instalar dependencias (desde raíz)
+pip install -r requirements.txt
 ```
 
-#### ❌ "No module named 'backend'"
+#### "No module named 'backend'"
 ```bash
 # Solución: Ejecutar desde directorio raíz del proyecto
 cd /path/to/project-ai-clasificacion_G2
 pytest backend/tests/
 ```
 
-#### ❌ Tests de predicción fallan
+#### Tests de predicción fallan
 ```bash
 # Normal si no hay modelos entrenados
 # Los tests verifican que la API maneja bien la ausencia de modelos

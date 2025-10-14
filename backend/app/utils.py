@@ -4,8 +4,24 @@ from typing import Any, Dict, Optional
 import pandas as pd
 from .config import settings
 
+try:
+    import joblib  # type: ignore
+except Exception:  # pragma: no cover
+    joblib = None  # Fallback si no está disponible
+
 def load_model(model_path: Path):
-    """Cargar modelo desde archivo pickle"""
+    """Cargar modelo desde archivo serializado.
+    Intenta primero con joblib (si está disponible) y luego con pickle.
+    """
+    # Intentar con joblib si está disponible
+    if joblib is not None:
+        try:
+            return joblib.load(model_path)
+        except Exception:
+            # Fall back a pickle más abajo
+            pass
+
+    # Fallback a pickle
     try:
         with open(model_path, 'rb') as file:
             return pickle.load(file)

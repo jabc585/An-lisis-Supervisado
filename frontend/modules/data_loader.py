@@ -2,137 +2,246 @@ import streamlit as st
 import pandas as pd
 import sqlite3
 from pathlib import Path
+from typing import Optional, List
 import logging
-from typing import Optional
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Definir base del proyecto una sola vez
-PROJECT_ROOT = Path(__file__).parents[2]  # Desde frontend/modules/ sube 2 niveles
+# Rutas dinámicas (flotantes) basadas en la ubicación del archivo
+MODULES_DIR = Path(__file__).resolve().parent
+FRONTEND_ROOT = MODULES_DIR.parent
+PROJECT_ROOT = FRONTEND_ROOT.parent
+DATA_DIR = PROJECT_ROOT / "data" / "processed"
+MODELS_DIR = PROJECT_ROOT / "models"
+PLOTS_DIR = PROJECT_ROOT / "docs" / "plots"
 
+
+class DataLoader:
+    """Cargador de datos optimizado con rutas absolutas"""
+    
+    def __init__(self):
+        self.data_dir = DATA_DIR
+        self.models_dir = MODELS_DIR
+        self.plots_dir = PLOTS_DIR
+        self.db_patterns = ["*.db"]  # Patrón más general
+    
+    def _discover_databases(self) -> List[Path]:
+        """Descubre automáticamente bases de datos disponibles"""
+        databases = []
+        
+        # Buscar en el directorio de datos
+        if self.data_dir.exists():
+            for pattern in self.db_patterns:
+                databases.extend(self.data_dir.glob(pattern))
+        else:
+            logger.warning(f"Directorio de datos no existe: {self.data_dir}")
+            # Evitar mostrar ruta absoluta en UI
+            try:
+                rel_dir = self.data_dir.relative_to(PROJECT_ROOT)
+                st.warning(f"⚠️ Directorio de datos no encontrado: {rel_dir}")
+            except Exception:
+                st.warning("⚠️ Directorio de datos no encontrado: data/processed/")
+        
+        # Ordenar por fecha de modificación (más reciente primero)
+        return sorted(databases, key=lambda p: p.stat().st_mtime, reverse=True)
+    
+    @st.cache_data(show_spinner="🔄 Cargando datos...", ttl=3600)
+    def load_data(_self) -> Optional[pd.DataFrame]:
+        """Carga datos con validación robusta"""
+        try:
+            databases = _self._discover_databases()
+            
+            if not databases:
+                # Evitar mostrar ruta absoluta en UI
+                try:
+                    rel_dir = _self.data_dir.relative_to(PROJECT_ROOT)
+                    st.error(f"❌ No se encontraron bases de datos en: {rel_dir}")
+                except Exception:
+                    st.error("❌ No se encontraron bases de datos en: data/processed/")
+                st.info("💡 Verifica que la ruta sea correcta y contenga archivos .db")
+                return None
+            
+            # Usar la BD más reciente
+            latest_db = databases[0]
+            st.success(f"📂 Base de datos cargada: `{latest_db.name}`")
+            
+            with sqlite3.connect(str(latest_db), timeout=10.0) as conn:
+                # Listar tablas disponibles
+                tables = pd.read_sql_query(
+                    "SELECT name FROM sqlite_master WHERE type='table'", conn
+                )
+                
+                if tables.empty:
+                    st.error("❌ No se encontraron tablas en la base de datos")
+                    return None
+                
+                # Usar la primera tabla disponible
+                table_name = tables['name'].iloc[0]
+                st.info(f"📋 Usando tabla: `{table_name}`")
+                
+                # Cargar datos
+                df = pd.read_sql_query(f"SELECT * FROM {table_name}", conn)
+            
+            if df.empty:
+                st.warning("⚠️ La tabla está vacía")
+                return None
+            
+            logger.info(f"✅ Datos cargados: {len(df):,} registros, {len(df.columns)} columnas")
+            return _self.preprocess_data(df)
+            
+        except sqlite3.Error as e:
+            logger.error(f"Error SQLite: {e}")
+            st.error(f"❌ Error de base de datos: {str(e)}")
+            return None
+        except Exception as e:
+            logger.error(f"Error crítico: {e}", exc_info=True)
+            st.error(f"❌ Error inesperado: {str(e)}")
+            return None
+    
+    def preprocess_data(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Preprocesamiento optimizado en lote"""
+        df_processed = df.copy()
+        
+        # Normalización de nombres de columnas
+        column_aliases = {
+            'Departure_Delay': 'Departure_Delay_in_Minutes',
+            'Arrival_Delay': 'Arrival_Delay_in_Minutes',
+            'satisfaction': 'Satisfaction'
+        }
+        
+        for alias, standard in column_aliases.items():
+            if alias in df_processed.columns and standard not in df_processed.columns:
+                df_processed[standard] = df_processed[alias]
+        
+        # Calcular rating global si no existe
+        if 'Overall_Rating' not in df_processed.columns:
+            rating_features = self._extract_rating_features(df_processed)
+            if rating_features:
+                numeric_ratings = df_processed[rating_features].apply(
+                    pd.to_numeric, errors='coerce'
+                )
+                df_processed['Overall_Rating'] = numeric_ratings.mean(axis=1).round(2)
+        
+        # Optimizar tipos de datos
+        df_processed = self._optimize_dtypes(df_processed)
+        
+        return df_processed
+    
+    def _extract_rating_features(self, df: pd.DataFrame) -> List[str]:
+        """Extrae características de rating automáticamente"""
+        rating_keywords = ['service', 'rating', 'quality', 'comfort', 'entertainment']
+        
+        rating_cols = []
+        for col in df.columns:
+            col_lower = col.lower()
+            if any(keyword in col_lower for keyword in rating_keywords):
+                if col != 'Satisfaction':
+                    rating_cols.append(col)
+        
+        return rating_cols
+    
+    def _optimize_dtypes(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Optimiza tipos de datos para reducir memoria"""
+        for col in df.columns:
+            try:
+                if df[col].dtype == 'object':
+                    # Convertir a categoría si tiene pocos valores únicos
+                    unique_ratio = df[col].nunique() / len(df)
+                    if unique_ratio < 0.5:
+                        df[col] = df[col].astype('category')
+                
+                elif 'int' in str(df[col].dtype):
+                    # Downcast integers
+                    df[col] = pd.to_numeric(df[col], downcast='integer')
+                
+                elif 'float' in str(df[col].dtype):
+                    # Downcast floats
+                    df[col] = pd.to_numeric(df[col], downcast='float')
+            
+            except Exception as e:
+                logger.warning(f"No se pudo optimizar columna {col}: {e}")
+                continue
+        
+        return df
+
+
+class ModelResultsLoader:
+    """Cargador especializado para resultados de modelos"""
+    
+    def __init__(self):
+        self.models_dir = MODELS_DIR
+        self.results_file = self.models_dir / "model_comparison_results_base.csv"
+    
+    @st.cache_data(show_spinner=False, ttl=300)
+    def load_model_results(_self) -> Optional[pd.DataFrame]:
+        """Carga resultados de comparación de modelos"""
+        try:
+            if not _self.results_file.exists():
+                logger.warning(f"Archivo no encontrado: {_self.results_file}")
+                return None
+            
+            df = pd.read_csv(_self.results_file)
+            
+            if df.empty:
+                logger.warning("Archivo de resultados está vacío")
+                return None
+            
+            logger.info(f"✅ Resultados cargados: {len(df)} modelos")
+            return df
+            
+        except Exception as e:
+            logger.error(f"Error cargando resultados: {e}")
+            return None
+
+
+class PlotPathManager:
+    """Gestor de rutas de gráficos"""
+    
+    def __init__(self):
+        self.plots_dir = PLOTS_DIR
+    
+    def get_plot_path(self, filename: str) -> Optional[Path]:
+        """Obtiene ruta de un gráfico específico"""
+        plot_path = self.plots_dir / filename
+        
+        if plot_path.exists():
+            return plot_path
+        
+        logger.warning(f"Gráfico no encontrado: {plot_path}")
+        return None
+    
+    def list_available_plots(self) -> List[str]:
+        """Lista todos los gráficos disponibles"""
+        if not self.plots_dir.exists():
+            return []
+        
+        return [p.name for p in self.plots_dir.glob("*.png")]
+
+
+# Instancias globales para reutilización
+data_loader = DataLoader()
+model_results_loader = ModelResultsLoader()
+plot_manager = PlotPathManager()
+
+
+# Funciones de interfaz compatibles (para retrocompatibilidad)
 @st.cache_data(show_spinner=False, ttl=3600)
 def load_data() -> Optional[pd.DataFrame]:
-    """Carga datos de forma segura desde SQLite"""
-    try:
-        # Ruta optimizada y simplificada
-        db_path = PROJECT_ROOT / "data" / "processed" / "airline_passenger_satisfaction.db"
-        
-        if not db_path.exists():
-            st.error(f"❌ Base de datos no encontrada en: {db_path}")
-            # Fallback para desarrollo local
-            db_path = Path.cwd() / "data" / "processed" / "airline_passenger_satisfaction.db"
-            if not db_path.exists():
-                st.info("💡 Tip: Verifica que la base de datos esté en data/processed/")
-                return None
-        
-        # Conexión y validación
-        with sqlite3.connect(str(db_path)) as conn:
-            cursor = conn.cursor()
-            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='airline_passenger_satisfaction'")
-            
-            if not cursor.fetchone():
-                st.error("❌ Tabla 'airline_passenger_satisfaction' no existe")
-                return None
-            
-            df = pd.read_sql_query("SELECT * FROM airline_passenger_satisfaction", conn)
-        
-        if df.empty:
-            st.warning("⚠️ La tabla no contiene datos")
-            return None
-        
-        logger.info(f"✅ Datos cargados: {len(df)} registros desde {db_path}")
-        return df
-        
-    except sqlite3.Error as e:
-        st.error(f"❌ Error de base de datos: {str(e)}")
-        logger.error(f"Database error: {str(e)}")
-        return None
-    except Exception as e:
-        st.error(f"❌ Error inesperado: {str(e)}")
-        logger.error(f"Unexpected error: {str(e)}")
-        return None
-
-
-@st.cache_data(show_spinner=False, ttl=3600)
-def load_model_results() -> Optional[pd.DataFrame]:
-    """Carga resultados de modelos"""
-    try:
-        results_path = PROJECT_ROOT / "models" / "model_comparison_results_base.csv"
-        
-        if not results_path.exists():
-            # Fallback
-            results_path = Path.cwd() / "models" / "model_comparison_results_base.csv"
-            if not results_path.exists():
-                st.warning("📊 Resultados de modelos no disponibles aún")
-                return None
-        
-        results_df = pd.read_csv(results_path)
-        
-        # Validar estructura
-        required_columns = ['Model', 'Accuracy', 'AUC', 'F1-Score']
-        if not all(col in results_df.columns for col in required_columns):
-            st.error("❌ Formato de resultados incorrecto")
-            return None
-        
-        logger.info(f"✅ Resultados cargados desde {results_path}")
-        return results_df
-        
-    except Exception as e:
-        st.error(f"❌ Error cargando resultados: {str(e)}")
-        logger.error(f"Error loading model results: {str(e)}")
-        return None
-
-
-def get_plot_path(plot_name: str) -> Optional[Path]:
-    """Encuentra ruta para archivos de gráficos"""
-    plot_path = PROJECT_ROOT / "docs" / "plots" / plot_name
-    
-    if plot_path.exists():
-        return plot_path
-    
-    # Fallback
-    plot_path = Path.cwd() / "docs" / "plots" / plot_name
-    return plot_path if plot_path.exists() else None
+    """Función legacy para cargar datos"""
+    return data_loader.load_data()
 
 
 def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
-    """Preprocesamiento seguro y robusto de datos"""
-    try:
-        df_processed = df.copy()
-        
-        # Normalizar nombres de columnas
-        column_mapping = {
-            'Departure_Delay': 'Departure_Delay_in_Minutes',
-            'Arrival_Delay': 'Arrival_Delay_in_Minutes'
-        }
-        
-        for old_col, new_col in column_mapping.items():
-            if old_col in df_processed.columns and new_col not in df_processed.columns:
-                df_processed[new_col] = df_processed[old_col]
-        
-        # Calcular Overall_Rating si no existe
-        if 'Overall_Rating' not in df_processed.columns:
-            rating_columns = [
-                'Inflight_wifi_service', 'Departure_Arrival_time_convenient',
-                'Ease_of_Online_booking', 'Gate_location', 'Food_and_drink',
-                'Online_boarding', 'Seat_comfort', 'Inflight_entertainment',
-                'On_board_service', 'Leg_room_service', 'Baggage_handling',
-                'Checkin_service', 'Inflight_service',
-            ]
-            
-            available_cols = [col for col in rating_columns if col in df_processed.columns]
-            
-            if available_cols:
-                numeric_data = df_processed[available_cols].apply(pd.to_numeric, errors='coerce')
-                df_processed['Overall_Rating'] = numeric_data.mean(axis=1)
-        
-        # Normalizar satisfacción
-        if 'Satisfaction' in df_processed.columns:
-            df_processed['Satisfaction'] = df_processed['Satisfaction'].astype(str).str.lower()
-        
-        return df_processed
-        
-    except Exception as e:
-        logger.error(f"Error en preprocesamiento: {str(e)}")
-        return df
+    """Función legacy para preprocesar datos"""
+    return data_loader.preprocess_data(df)
+
+
+@st.cache_data(show_spinner=False, ttl=300)
+def load_model_results() -> Optional[pd.DataFrame]:
+    """Función legacy para cargar resultados de modelos"""
+    return model_results_loader.load_model_results()
+
+
+def get_plot_path(filename: str) -> Optional[Path]:
+    """Función legacy para obtener ruta de gráfico"""
+    return plot_manager.get_plot_path(filename)
