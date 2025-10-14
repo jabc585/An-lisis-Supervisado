@@ -7,8 +7,16 @@ import warnings
 import random
 import sqlite3
 from pathlib import Path
+import sys
 
 warnings.filterwarnings('ignore')
+
+# Asegurar salida UTF-8 en Windows para evitar UnicodeEncodeError con emojis
+try:
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')
+except Exception:
+    pass
 
 # Configuración profesional de visualización
 PALETTE = ['#005f73', '#0a9396', '#94d2bd', '#e9d8a6', '#ee9b00', '#ca6702']
@@ -32,7 +40,7 @@ def piecewise_random(n: int, rng: np.random.Generator, specs=None, weights=None)
             {"name": "weibull_discrete", "a": 1.5, "scale": 150.0},
         ]
     if weights is None:
-        weights = [1/3, 1/3, 1/3]
+        weights = [4/9, 7/18, 1/6 ]
 
     seg = rng.choice(len(specs), size=n, p=weights)
     out = np.empty(n, dtype=float)
@@ -295,14 +303,14 @@ def load_and_combine_data():
     
     try:
         # Generar 50,000 datos sintéticos nuevos
-        print("🔄 Generando 50,000 datos sintéticos nuevos...")
+        print("[GEN] Generando 50,000 datos sintéticos nuevos...")
         df_synthetic = generate_enhanced_synthetic_airline_data(50000)
-        print(f"✅ Datos sintéticos generados: {df_synthetic.shape[0]} filas, {df_synthetic.shape[1]} columnas")
+        print(f"[OK] Datos sintéticos generados: {df_synthetic.shape[0]} filas, {df_synthetic.shape[1]} columnas")
         
         return df_synthetic, processed_db_path
         
     except Exception as e:
-        print(f"❌ Error al generar datos sintéticos: {e}")
+        print(f"[ERROR] Error al generar datos sintéticos: {e}")
         import traceback
         traceback.print_exc()
         return None, None
@@ -314,7 +322,7 @@ def save_data_to_sqlite(df, db_path):
         conn = sqlite3.connect(db_path)
         
         # Agregar datos a la tabla (append si existe, crear si no)
-        print("📝 Agregando datos a la base de datos SQLite...")
+        print("[WRITE] Agregando datos a la base de datos SQLite...")
         df.to_sql("airline_passenger_satisfaction", conn, if_exists="append", index=False)
         
         # Verificar la creación
@@ -328,11 +336,11 @@ def save_data_to_sqlite(df, db_path):
         
         conn.close()
         
-        print("\n✅ Base de datos SQLite creada correctamente")
-        print(f"📊 Total de registros: {count}")
-        print(f"📁 Base de datos creada en: {db_path}")
-        print(f"🗃️ Tabla: airline_passenger_satisfaction")
-        print(f"📋 Columnas: {len(columns_info)}")
+        print("\n[OK] Base de datos SQLite creada correctamente")
+        print(f"[COUNT] Total de registros: {count}")
+        print(f"[PATH] Base de datos creada en: {db_path}")
+        print(f"[TABLE] Tabla: airline_passenger_satisfaction")
+        print(f"[COLUMNS] Columnas: {len(columns_info)}")
         
         # Mostrar nombres de columnas
         print("\nColumnas de la tabla:")
@@ -342,15 +350,15 @@ def save_data_to_sqlite(df, db_path):
         return True
         
     except Exception as e:
-        print(f"❌ Error al guardar en SQLite: {e}")
+        print(f"[ERROR] Error al guardar en SQLite: {e}")
         import traceback
         traceback.print_exc()
         return False
 
 def main():
     """Función principal que ejecuta todo el proceso"""
-    print("🚀 Iniciando generación recurrente de 50,000 datos sintéticos...")
-    print("⚡ Cada ejecución agregará nuevos datos a la base existente\n")
+    print("[START] Iniciando generación recurrente de 50,000 datos sintéticos...")
+    print("[INFO] Cada ejecución agregará nuevos datos a la base existente\n")
     
     # Generar datos sintéticos
     df_new, db_path = load_and_combine_data()
@@ -367,19 +375,19 @@ def main():
             total_count = cursor.fetchone()[0]
             conn.close()
             
-            print("\n🎉 Proceso completado exitosamente!")
-            print(f"📈 Estadísticas de esta ejecución:")
+            print("\n[DONE] Proceso completado exitosamente!")
+            print(f"[STATS] Estadísticas de esta ejecución:")
             print(f"   - Nuevos registros agregados: {df_new.shape[0]}")
             print(f"   - Total de columnas: {df_new.shape[1]}")
             print(f"   - Valores nulos en nuevos datos: {df_new.isnull().sum().sum()}")
             print(f"   - Distribución de satisfacción (nuevos datos):")
             print(df_new['Satisfaction'].value_counts())
-            print(f"\n📊 TOTAL ACUMULADO EN BD: {total_count} registros")
-            print(f"📁 Ubicación: {db_path}")
+            print(f"\n[TOTAL] TOTAL ACUMULADO EN BD: {total_count} registros")
+            print(f"[PATH] Ubicación: {db_path}")
         else:
-            print("\n❌ Error en el proceso de guardado en SQLite")
+            print("\n[ERROR] Error en el proceso de guardado en SQLite")
     else:
-        print("\n❌ No se pudieron generar los datos sintéticos")
+        print("\n[ERROR] No se pudieron generar los datos sintéticos")
 
 if __name__ == "__main__":
     main()

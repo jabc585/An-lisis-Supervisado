@@ -7,10 +7,13 @@ x-common: &common
   env_file:
     - .env
   volumes:
-    - ./:/app
+    # Montar solo los subdirectorios necesarios para evitar conflictos con venv/.git del host
+    - ./backend:/app/backend
+    - ./frontend:/app/frontend
     - ./models:/app/models
     - ./data:/app/data
     - ./notebooks:/app/notebooks
+    - ./docs:/app/docs
   working_dir: /app
   restart: unless-stopped
   networks:

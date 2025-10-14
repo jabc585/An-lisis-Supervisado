@@ -273,10 +273,13 @@ def _render_single_group_metrics(group_name: str, group_metrics: dict, dims: lis
         
         col_a, col_b = st.columns(2)
         with col_a:
-            st.success(f"💪 **Dimensión Más Fuerte:**\n\n{dims[max_idx].replace('_', ' ').title()} ({means_array[max_idx]:.2f})")
+            st.success(
+                f"💪 **Dimensión Más Fuerte:**\n\n{dims[max_idx].replace('_', ' ').title()} ({means_array[max_idx]:.2f})"
+            )
         with col_b:
-            st.error(f"📉 **Dimensión Más Débil:**\n\n{dims[min_idx].replace('_', ' ').title()} ({means_array[min_idx]:.2f})")
-
+            st.error(
+                f"📉 **Dimensión Más Débil:**\n\n{dims[min_idx].replace('_', ' ').title()} ({means_array[min_idx]:.2f})"
+            )
 
 def render(df: pd.DataFrame, key_prefix: str = "radar_") -> None:
     """
@@ -286,6 +289,10 @@ def render(df: pd.DataFrame, key_prefix: str = "radar_") -> None:
     
     numeric_cols = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]
     categorical_cols = [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
+
+    # Detección de CSV de comparación de modelos y preselección de métricas
+    model_metrics_cols = ["AUC", "Accuracy", "Precision", "Recall", "F1-Score"]
+    has_model_radar_signature = all(col in df.columns for col in ["Model", *model_metrics_cols])
     
     # Identificar columnas de servicios automáticamente
     service_cols = [c for c in numeric_cols if 
@@ -308,15 +315,19 @@ def render(df: pd.DataFrame, key_prefix: str = "radar_") -> None:
             key=f"{key_prefix}quick"
         )
         
-        if quick_select == "Todos los Servicios":
-            default_dims = service_cols[:10] if len(service_cols) > 10 else service_cols
-        elif quick_select == "Top 5 Servicios":
-            default_dims = service_cols[:5] if len(service_cols) >= 5 else service_cols
-        elif quick_select == "Top 3 + Retrasos":
-            delay_cols = [c for c in numeric_cols if 'delay' in c.lower()]
-            default_dims = (service_cols[:3] if len(service_cols) >= 3 else service_cols) + delay_cols[:2]
+        if has_model_radar_signature:
+            # Preseleccionar métricas del CSV de modelos, en orden fijo
+            default_dims = [c for c in model_metrics_cols if c in df.columns]
         else:
-            default_dims = service_cols[:5] if len(service_cols) >= 5 else numeric_cols[:5]
+            if quick_select == "Todos los Servicios":
+                default_dims = service_cols[:10] if len(service_cols) > 10 else service_cols
+            elif quick_select == "Top 5 Servicios":
+                default_dims = service_cols[:5] if len(service_cols) >= 5 else service_cols
+            elif quick_select == "Top 3 + Retrasos":
+                delay_cols = [c for c in numeric_cols if 'delay' in c.lower()]
+                default_dims = (service_cols[:3] if len(service_cols) >= 3 else service_cols) + delay_cols[:2]
+            else:
+                default_dims = service_cols[:5] if len(service_cols) >= 5 else numeric_cols[:5]
         
         selected_dims = st.multiselect(
             "Selecciona dimensiones (≥3)",
@@ -329,10 +340,16 @@ def render(df: pd.DataFrame, key_prefix: str = "radar_") -> None:
         st.markdown("---")
         st.markdown("### 🎨 Agrupación")
         
+        group_options = ["(Ninguno)"] + categorical_cols
+        group_default_index = 0
+        if has_model_radar_signature and "Model" in categorical_cols:
+            # Preseleccionar agrupación por modelo si está disponible
+            group_default_index = group_options.index("Model") if "Model" in group_options else 0
+
         group_col = st.selectbox(
             "Agrupar por",
-            options=["(Ninguno)"] + categorical_cols,
-            index=0,
+            options=group_options,
+            index=group_default_index,
             key=f"{key_prefix}group_col",
             help="Compara diferentes grupos en el mismo radar"
         )

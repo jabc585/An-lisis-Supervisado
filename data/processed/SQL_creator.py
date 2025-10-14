@@ -7,10 +7,7 @@ import os
 import sys
 from dotenv import load_dotenv
 
-# Configurar codificación UTF-8 para Windows
-if sys.platform == "win32":
-    sys.stdout.reconfigure(encoding='utf-8')
-    sys.stderr.reconfigure(encoding='utf-8')
+
 
 # Cargar variables de entorno
 load_dotenv()
@@ -93,19 +90,35 @@ if not verify_file_integrity(validated_csv):
 db_path.parent.mkdir(parents=True, exist_ok=True)
 
 try:
-    # Conectar a la base de datos con timeout
-    conn = sqlite3.connect(str(validated_db), timeout=10.0)
-    security_logger.info("Conexión a base de datos establecida")
-    
+    # Crear DB temporal para escritura atómica y evitar conflictos con lectores
+    tmp_db = validated_db.with_suffix('.tmp.db')
+    if tmp_db.exists():
+        try:
+            tmp_db.unlink()
+        except Exception:
+            pass
+
+    # Conectar a la base de datos temporal con timeout y PRAGMAs
+    conn = sqlite3.connect(str(tmp_db), timeout=10.0)
+    cur = conn.cursor()
+    try:
+        cur.execute("PRAGMA busy_timeout = 5000;")
+        cur.execute("PRAGMA journal_mode = WAL;")
+        cur.execute("PRAGMA synchronous = NORMAL;")
+        conn.commit()
+    except Exception:
+        pass
+    security_logger.info("Conexión a base de datos temporal establecida")
+
     # Leer CSV
     print("📖 Leyendo CSV")
     df = pd.read_csv(str(validated_csv))
     security_logger.info(f"CSV leído: {len(df)} registros")
-    
+
     # Eliminar columna Unnamed: 0 si existe
     if 'Unnamed: 0' in df.columns:
         df = df.drop(columns=['Unnamed: 0'])
-    
+
     # Renombrar columnas problemáticas (espacios y caracteres especiales)
     df = df.rename(columns={
         'id': 'Passenger_ID',
@@ -129,29 +142,40 @@ try:
         'Arrival Delay in Minutes': 'Arrival_Delay_in_Minutes',
         'satisfaction': 'Satisfaction'
     })
-    
-    # Crear tabla en SQLite
-    print("💾 Creando tabla en SQLite")
+
+    # Crear tabla en SQLite temporal
+    print("💾 Creando tabla en SQLite (temporal)")
     df.to_sql("airline_passenger_satisfaction", conn, if_exists="replace", index=False)
-    security_logger.info("Tabla creada exitosamente")
-    
+    security_logger.info("Tabla creada exitosamente (temporal)")
+
     # Verificar la creación
     cursor = conn.cursor()
     cursor.execute("SELECT COUNT(*) FROM airline_passenger_satisfaction")
     count = cursor.fetchone()[0]
-    
+
     conn.close()
-    
+
+    # Reemplazo atómico del archivo final para evitar DROP con lectores activos
+    try:
+        import shutil, time
+        # Asegurar directorio destino
+        validated_db.parent.mkdir(parents=True, exist_ok=True)
+        # Reemplazar archivo final
+        shutil.move(str(tmp_db), str(validated_db))
+    except Exception as e:
+        security_logger.error(f"Fallo al reemplazar DB final: {e}")
+        raise
+
     print("\n✅ CSV importado correctamente")
     print(f"📊 Total de registros: {count}")
     print(f"💾 Base de datos creada en: {validated_db.absolute()}")
     print(f"📋 Tabla: airline_passenger_satisfaction")
     security_logger.info(f"Proceso completado: {count} registros importados")
-    
+
     # Verificar integridad de la base de datos creada
     db_hash = compute_file_hash(validated_db)
     security_logger.info(f"Hash de la base de datos: {db_hash[:32]}...")
-    
+
 except FileNotFoundError as e:
     print(f"❌ Error: No se encuentra el archivo CSV")
     print(f"🔍 Ruta buscada: {validated_csv}")

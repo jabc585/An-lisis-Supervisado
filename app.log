@@ -199,3 +199,33 @@ def load_data(_self, ...):
 2025-10-14 08:28:33,689 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
 2025-10-14 08:46:10,615 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
 2025-10-14 08:50:43,495 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 09:10:32,276 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 09:12:02,375 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 09:24:57,135 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 09:31:47,932 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 09:38:37,580 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 09:38:46,188 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 09:39:13,954 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 09:41:04,258 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 09:44:00,731 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 09:50:45,698 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 09:50:58,053 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 09:51:13,129 - ERROR - Error crítico en main: module 'modules.radar_chart' has no attribute 'render'
+Traceback (most recent call last):
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\frontend\app.py", line 373, in main
+    nav_manager.sections[selected_section](data_manager)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\frontend\app.py", line 342, in show_radar
+    radar_chart.render(cmp_df, key_prefix="radar_")
+    ^^^^^^^^^^^^^^^^^^
+AttributeError: module 'modules.radar_chart' has no attribute 'render'
+2025-10-14 09:51:39,924 - ERROR - Error crítico en main: module 'modules.radar_chart' has no attribute 'render'
+Traceback (most recent call last):
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\frontend\app.py", line 373, in main
+    nav_manager.sections[selected_section](data_manager)
+  File "C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\frontend\app.py", line 342, in show_radar
+    radar_chart.render(cmp_df, key_prefix="radar_")
+    ^^^^^^^^^^^^^^^^^^
+AttributeError: module 'modules.radar_chart' has no attribute 'render'
+2025-10-14 09:54:56,144 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db
+2025-10-14 09:55:10,218 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction_2.db
+2025-10-14 09:59:28,077 - INFO - Base de datos encontrada: C:\Users\Coder\Documents\Nueva carpeta\project-ai-clasificacion_G2\data\processed\airline_passenger_satisfaction.db

@@ -2,6 +2,8 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 import numpy as np
+import sqlite3
+from pathlib import Path
 
 
 def _build_violin_chart(
@@ -169,6 +171,22 @@ def render(df: pd.DataFrame, key_prefix: str = "violin_") -> None:
     """
     st.subheader("📊 Análisis de Distribución con Gráfico de Violín")
     
+    # Intentar cargar automáticamente la base 2 si existe
+    try:
+        base_dir = Path(__file__).resolve().parents[2]
+        db2_path = base_dir / "data" / "processed" / "airline_passenger_satisfaction_2.db"
+        if db2_path.exists():
+            with sqlite3.connect(str(db2_path)) as conn:
+                tables_df = pd.read_sql_query("SELECT name FROM sqlite_master WHERE type='table'", conn)
+                if not tables_df.empty:
+                    if (tables_df['name'] == 'airline_passenger_satisfaction').any():
+                        table_name = 'airline_passenger_satisfaction'
+                    else:
+                        table_name = tables_df['name'].iloc[0]
+                    df = pd.read_sql_query(f"SELECT * FROM {table_name}", conn)
+    except Exception:
+        pass
+    
     # Identificar columnas numéricas y categóricas
     numeric_cols = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]
     categorical_cols = [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
@@ -218,6 +236,7 @@ def render(df: pd.DataFrame, key_prefix: str = "violin_") -> None:
         if not candidates:
             candidates = numeric_cols
         y_col = st.selectbox("Variable numérica (Y)", options=candidates, key=f"{key_prefix}y")
+        show_all = st.checkbox("Mostrar todos los violines (sin Passenger_ID)", value=False, key=f"{key_prefix}all")
         
         st.markdown("---")
         st.markdown("### 🎨 Agrupación y Segmentación")
@@ -281,6 +300,29 @@ def render(df: pd.DataFrame, key_prefix: str = "violin_") -> None:
                     st.metric("Máximo", f"{data_clean.max():.2f}")
     
     # Área principal: gráfico
+    # Modo 'mostrar todos': un violín por variable numérica (excepto Passenger_ID)
+    if 'show_all' in locals() and show_all:
+        target_cols = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c]) and c != 'Passenger_ID']
+        for col in target_cols:
+            try:
+                df_clean_all = df.dropna(subset=[col])
+                if len(df_clean_all) == 0:
+                    continue
+                fig_all = _build_violin_chart(
+                    df=df_clean_all,
+                    y_col=col,
+                    x_col=None,
+                    color_col=None,
+                    show_points=False,
+                    show_box=True,
+                    orientation="v",
+                    show_mean=True,
+                    show_median=True
+                )
+                st.plotly_chart(fig_all, use_container_width=True)
+            except Exception as e:
+                st.warning(f"No se pudo renderizar {col}: {e}")
+        return
     try:
         # Filtrar datos nulos
         df_clean = df.dropna(subset=[y_col])

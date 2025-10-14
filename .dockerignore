@@ -47,10 +47,8 @@ htmlcov/
 *.cover
 .hypothesis/
 
-# Docker
-Dockerfile*
-docker-compose*.yml
-.dockerignore
+# Docker (no ignorar Dockerfile ni docker-compose para permitir builds)
+# .dockerignore
 
 # Git
 .git/

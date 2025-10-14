@@ -7,6 +7,7 @@ numpy==1.26.4
 pandas==2.1.4
 scikit-learn==1.3.2
 joblib==1.3.2
+scipy==1.11.4
 
 # --- Machine Learning ---
 xgboost==2.0.3
@@ -14,6 +15,7 @@ xgboost==2.0.3
 # --- Visualización básica ---
 matplotlib==3.8.2
 seaborn==0.13.2
+plotly==5.18.0
 
 # --- API liviana ---
 fastapi==0.104.1
@@ -27,6 +29,7 @@ streamlit==1.28.1
 # --- Notebook automation ---
 papermill==2.4.0
 ipykernel==6.27.0
+jupyterlab==4.0.9
 
 # --- Utilidades ---
 python-dotenv==1.0.1
@@ -34,3 +37,15 @@ requests==2.31.0
 
 # --- Testing básico ---
 pytest==7.4.4
+
+# Dependencias para desarrollo y testing
+pytest>=7.0.0
+pytest-asyncio>=0.21.0
+pytest-cov>=4.0.0
+pytest-mock>=3.10.0
+
+# Para FastAPI testing
+httpx>=0.24.0
+
+# Coverage reporting
+coverage>=7.0.0

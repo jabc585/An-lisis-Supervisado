@@ -217,34 +217,44 @@ project-ai-clasificacion_G2/
 
 ```bash
 git clone [URL-de-tu-repositorio]
-cd [nombre-del-proyecto]
+cd project-ai-clasificacion_G2
 ```
 
-### 🐳 2. Usar con Docker (Recomendado)
+### 🐳 2. Docker Compose (Recomendado)
 
+Pipeline completo (ETL + API + UI):
 ```bash
-# Construir la imagen
-docker build -t [nombre-imagen] .
-
-# Ejecutar el contenedor
-docker run -p 8888:8888 [nombre-imagen]
+docker-compose --profile full up --build
 ```
 
-### 📦 3. Instalación Manual
+Solo API (requiere datos generados por ETL):
+```bash
+docker-compose --profile etl run --rm etl   # si aún no generaste la base de datos
+docker-compose --profile api --profile etl up api
+```
+
+Solo UI:
+```bash
+docker-compose --profile ui up ui
+```
+
+Rebuild sin caché tras cambios en `requirements.txt`:
+```bash
+docker-compose build --no-cache
+```
+
+Verificar instalación de dependencias (por ejemplo, plotly):
+```bash
+docker-compose --profile api --profile etl run --rm api \
+  python -c "import plotly,sys; print('plotly', plotly.__version__)"
+```
+
+### 📦 3. Instalación Manual (alternativa)
 
 ```bash
-# Se requiere Python 3.8 o superior
+# Python 3.11 recomendado
 pip install -r requirements.txt
-```
-
-### 🚀 4. Ejecución
-
-```bash
-# Para entrenar modelos
-python src/train.py
-
-# Para realizar predicciones
-python src/predict.py
+python run_pipeline.py
 ```
 
 ---
